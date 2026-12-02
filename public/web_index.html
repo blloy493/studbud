@@ -15,7 +15,11 @@
   body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
   header { background: var(--maroon); color: var(--stone); padding: 36px 0 44px; }
-  header .brand { margin: 0 0 28px; font: 700 30px/1 Georgia, "Times New Roman", serif; text-align: left;}
+  header .brand { margin: 0 0 28px; display: flex; align-items: center; gap: 6px; text-align: left; }
+  .wordmark { font: 700 42px/1 "Open Sans", "Segoe UI", Arial, Helvetica, sans-serif; letter-spacing: -0.5px; }
+  .wordmark .step { color: var(--gold); }
+  .wordmark .spark { color: #fff; }
+  .brand-icon { width: 40px; height: 40px; flex: 0 0 auto; display: block; margin-top: -6px; }
   header h1 { margin: 0 0 14px; font: 700 clamp(32px, 6.5vw, 48px)/1.1 Georgia, "Times New Roman", serif; }
   header p { margin: 0; max-width: 34em; font-size: 19px; }
   .hero { display: flex; gap: 28px; align-items: center; }
@@ -68,7 +72,15 @@
     <div class="hero">
       <img class="hero-avatar" src="media/active_evol_3.png" alt="The StepSpark avatar" width="160">
       <div class="hero-text">
-        <p class="brand">StepSpark</p>
+        <p class="brand" aria-label="StepSpark">
+          <span class="wordmark" aria-hidden="true"><span class="step">Step</span><span class="spark">Spark</span></span>
+          <svg class="brand-icon" viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="64" r="6" fill="#D8B45B"/>
+            <circle cx="23" cy="52" r="8" fill="#D8B45B"/>
+            <circle cx="38" cy="39" r="10" fill="#D8B45B"/>
+            <path d="M56 2 Q58 18 74 20 Q58 22 56 38 Q54 22 38 20 Q54 18 56 2 Z" fill="#fff"/>
+          </svg>
+        </p>
         <h1>Finish your assignment, one clear step at a time</h1>
         <p>Big assignment and no idea where to begin? Upload it to StepSpark and watch it turn into small steps with a quick note on how to tackle each one. StepSpark is a Chrome extension designed for high school, college and university students. You still do the work. StepSpark just shows you where to start and guides you, all the way to the end.</p>
         <a class="cta" href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl" id="store-link">Add to Chrome</a>
@@ -130,7 +142,7 @@
     </div>
     <ol>
       <li><strong>Use Chrome on a computer.</strong> Windows, Mac, Linux and Chromebook work. Phones and tablets can't install Chrome extensions.</li>
-      <li><strong>Add it from the Chrome Web Store.</strong> Open the <a href="https://chromewebstore.google.com/detail/studbud/pbgchfnkgiapbpafepmbmgmdmmknifac">StepSpark page</a>, click "Add to Chrome", then "Add extension" in the pop-up.</li>
+      <li><strong>Add it from the Chrome Web Store.</strong> Open the <a href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl">StepSpark page</a>, click "Add to Chrome", then "Add extension" in the pop-up.</li>
       <li><strong>Pin StepSpark (optional).</strong> Click the puzzle-piece icon in the Chrome toolbar, then the pin next to StepSpark. This keeps its settings one click away.</li>
       <li><strong>Open your assignment.</strong> Open or refresh the page you're working on. The avatar appears at the bottom left and the step widget at the bottom right. Chrome blocks extensions on the Chrome Web Store and chrome:// pages, so StepSpark won't show there.</li>
       <li><strong>Add your assignment.</strong> Name your avatar, then upload a PDF, PNG or JPEG (up to 3 MB) or paste the text. Answer any quick questions, then follow the steps.</li>

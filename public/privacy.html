@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StepSpark Privacy Policy</title>
 <style>
-  :root { --maroon: #590016; --stone: #e7e5e4; --paper: #faf9f8; --ink: #2a2224; --muted: #6b5e61; }
+  :root { --maroon: #590016; --stone: #e7e5e4; --gold: #D8B45B; --paper: #faf9f8; --ink: #2a2224; --muted: #6b5e61; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -22,11 +22,27 @@
   a:focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
   header a:focus-visible { outline-color: var(--stone); }
   footer { margin-top: 48px; padding: 24px 0 40px; border-top: 1px solid var(--stone); color: var(--muted); font-size: 15px; }
+  header .brand { margin: 0 0 28px; }
+  header .brand a { display: flex; align-items: center; gap: 6px; width: fit-content; color: inherit; text-decoration: none; }
+  .wordmark { font: 700 42px/1 "Open Sans", "Segoe UI", Arial, Helvetica, sans-serif; letter-spacing: -0.5px; }
+  .wordmark .step { color: var(--gold); }
+  .wordmark .spark { color: #fff; }
+  .brand-icon { width: 40px; height: 40px; flex: 0 0 auto; display: block; margin-top: -6px; }
+  header a:focus-visible { outline-color: var(--stone); }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
+    <p class="brand"><a href="/" aria-label="StepSpark home">
+        <span class="wordmark" aria-hidden="true"><span class="step">Step</span><span class="spark">Spark</span></span>
+        <svg class="brand-icon" viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="64" r="6" fill="#D8B45B"/>
+          <circle cx="23" cy="52" r="8" fill="#D8B45B"/>
+          <circle cx="38" cy="39" r="10" fill="#D8B45B"/>
+          <path d="M56 2 Q58 18 74 20 Q58 22 56 38 Q54 22 38 20 Q54 18 56 2 Z" fill="#fff"/>
+        </svg>
+      </a></p>
     <h1>StepSpark Privacy Policy</h1>
     <p>Effective date: November 11, 2026 &middot; Version: 1.2</p>
     <p>Contact: <a href="mailto:support@stepspark.io">support@stepspark.io</a></p>
@@ -35,7 +51,7 @@
 <main class="wrap">
 <p>StepSpark is a Chrome extension that breaks assignments into steps and gives study help through an on-screen avatar. It is operated by Brody Lloy, based in Canada. This policy explains what data StepSpark collects, why, and who receives it.</p>
 <h2>1. Summary</h2>
-<ul><li>You choose what to type, paste or upload. StepSpark does not read the web pages you visit.</li><li>Assignment text, uploaded documents and chat messages you submit are sent to our server and to OpenAI so an AI model can generate steps and help.</li><li>We collect anonymous usage statistics tied to a random install ID, not to your name or account.</li><li>StepSpark has a limited free allowance and paid passes (StepSpark Unlimited). Payments are handled by Stripe. We never see or store your card number. If you buy a pass, your install ID is linked to that purchase (see section 6).</li><li>We do not sell your data and we do not use it for advertising.</li></ul>
+<ul><li>You choose what to type, paste or upload. StepSpark does not read the web pages you visit.</li><li>Assignment text, uploaded documents and chat messages you submit are sent to our server and to OpenAI so an AI model can generate steps and help.</li><li>We collect anonymous usage statistics tied to a random install ID, not to your name or account.</li><li>StepSpark has a limited free allowance and paid passes (StepSpark Pro). Payments are handled by Stripe. We never see or store your card number. If you buy a pass, your install ID is linked to that purchase (see section 6).</li><li>We do not sell your data and we do not use it for advertising.</li></ul>
 <h2>2. Data stored on your device</h2>
 <p>The following is stored in Chrome's extension storage on your device:</p>
 <ul><li>Your current plan: the assignment text you submitted, the generated steps, your progress, XP, and focus-timer state.</li><li>Any text you type into step fields (for example, citation details).</li><li>Your avatar's name and your settings (hidden avatar, extension on/off, list of sites where StepSpark is turned off).</li><li>Usage counters (for example, number of assignments analyzed and completed, and the state of the feedback card).</li><li>A randomly generated install ID (see section 4).</li><li>A local log of "Coming Soon" buttons you clicked (up to 200 entries).</li></ul>
