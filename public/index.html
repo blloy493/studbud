@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StepSpark: finish your assignment one clear step at a time</title>
-<meta name="description" content="StepSpark is a Chrome extension that breaks an assignment into small steps and walks you through them until it's done. Try 3 assignments free.">
+<title>StepSpark: help your student get started on homework, one clear step at a time</title>
+<meta name="description" content="StepSpark is a Chrome extension that turns a school assignment into small, clear steps and guides your student through them. It never writes the answers, and student data is never sold. Try 3 assignments free.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="StepSpark: finish your assignment, one clear step at a time">
-<meta property="og:description" content="A Chrome extension that breaks your assignment into small steps and walks you through them until it's done.">
+<meta property="og:title" content="StepSpark: help your student get started on homework">
+<meta property="og:description" content="A Chrome extension that breaks an assignment into small steps and guides your student through them. Never writes the answers. Student data is never sold.">
 <style>
   :root { --maroon: #590016; --stone: #e7e5e4; --paper: #faf9f8; --gold: #D8B45B; --ink: #2a2224; --muted: #6b5e61; }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
   header { background: var(--maroon); color: var(--stone); padding: 36px 0 44px; }
@@ -26,6 +26,7 @@
   .hero-avatar { flex: 0 0 auto; width: 160px; height: auto; display: block;}
   .hero-text { flex: 1; min-width: 0; }
   .hero-text .brand { margin: 0 0 36px; }
+  @media (max-width: 600px) { .hero { flex-direction: column; align-items: flex-start; } .hero-avatar { width: 110px; } }
   @media (min-width: 1120px) {
   .hero { display: block; position: relative; }
   .hero-avatar { position: absolute; right: calc(100% + 100px); top: 50%; transform: translateY(-50%); }}
@@ -45,24 +46,47 @@
   .box p:last-child { margin-bottom: 0; }
   .mobile-note { display: none; margin-top: 20px; }
   @media (hover: none) and (pointer: coarse) { .mobile-note { display: block; } }
+
+  /* Three trust facts directly under the hero */
+  .facts { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .facts li { margin: 0; background: #fff; border: 1px solid var(--stone); border-left: 5px solid var(--gold); border-radius: 8px; padding: 14px 16px; font-size: 15px; color: var(--muted); }
+  .facts strong { display: block; color: var(--maroon); font-size: 16px; margin-bottom: 2px; }
+
   .video { position: relative; aspect-ratio: 16 / 9; background: var(--maroon); border-radius: 8px; overflow: hidden; margin: 16px 0; }
   .video video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--maroon); }
   .video .soon { position: absolute; inset: 0; display: grid; place-items: center; color: var(--stone); font-size: 16px; pointer-events: none; }
   .video.ready .soon { display: none; }
+
+  /* Student data section: the one visually distinct block on the page */
+  section.panel { background: var(--stone); border-radius: 8px; padding: 26px 22px 12px; margin-top: 40px; }
+  .promises { list-style: none; padding: 0; margin: 0 0 18px; }
+  .promises li { position: relative; padding-left: 1.7em; margin-bottom: 10px; }
+  .promises li::before { content: "\2713"; position: absolute; left: 0; top: 0; color: var(--maroon); font-weight: 700; }
+  .flow { margin: 0 0 14px; }
+  .flow dt { font-weight: 700; color: var(--maroon); margin-top: 12px; }
+  .flow dd { margin: 0; }
+  .panel .box { background: #fff; }
+
   .passes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 16px 0; }
   .pass { background: #fff; border: 1px solid var(--stone); border-left: 5px solid var(--gold); border-radius: 8px; padding: 16px; }
   .pass h3 { margin: 0 0 4px; font-size: 18px; color: var(--maroon); }
   .pass .price { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
   .pass p { margin: 0; color: var(--muted); font-size: 15px; }
   .note { color: var(--muted); font-size: 15px; }
+
+  details { background: #fff; border: 1px solid var(--stone); border-radius: 8px; margin: 0 0 10px; }
+  details summary { cursor: pointer; padding: 14px 16px; font-weight: 700; color: var(--maroon); }
+  details[open] summary { border-bottom: 1px solid var(--stone); }
+  details .answer { padding: 14px 16px 2px; font-size: 16px; }
+
   .about { display: flex; gap: 24px; align-items: flex-start; }
   .about-text { flex: 1; min-width: 0; }
   .headshot { flex: 0 0 140px; width: 140px; height: 140px; border-radius: 8px; border: 2px dashed var(--muted); background: var(--stone); color: var(--muted); display: grid; place-items: center; text-align: center; font-size: 14px; line-height: 1.3; overflow: hidden; }
-  .about > img { flex: 0 0 140px; width: 140px; height: 140px; object-fit: cover; display: block; }
+  .about > img { flex: 0 0 140px; width: 140px; height: 140px; object-fit: cover; display: block; border-radius: 8px; }
   .headshot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   @media (max-width: 520px) { .about { flex-direction: column; } }
   footer { margin-top: 48px; padding: 28px 0 40px; border-top: 1px solid var(--stone); color: var(--muted); font-size: 15px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
@@ -81,10 +105,10 @@
             <path d="M56 2 Q58 18 74 20 Q58 22 56 38 Q54 22 38 20 Q54 18 56 2 Z" fill="#fff"/>
           </svg>
         </p>
-        <h1>Finish your assignment, one clear step at a time</h1>
-        <p>Big assignment and no idea where to begin? Upload it to StepSpark and watch it turn into small steps with a quick note on how to tackle each one. StepSpark is a Chrome extension designed for high school, college and university students. You still do the work. StepSpark just shows you where to start and guides you, all the way to the end.</p>
-        <a class="cta" href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl" id="store-link">Add to Chrome</a>
-        <p class="small">Free to try: 3 assignment breakdowns, no account needed.<br>Parent? <a href="#parents">See how it can help, and what it costs.</a></p>
+        <h1>Homework stalled before it starts?</h1>
+        <p>StepSpark turns a school assignment into small, clear steps and walks your student through them one at a time, so getting started stops being the hardest part. It's built with students who struggle with focus and planning in mind, including students with ADHD.</p>
+        <a class="cta" href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl" id="store-link">Try it free in Chrome</a>
+        <p class="small">3 free assignment breakdowns. No account needed. Works in Chrome on a computer.<br><a href="#privacy">How we protect student data</a></p>
       </div>
     </div>
   </div>
@@ -96,6 +120,18 @@
     <p>Chrome extensions can't be installed on phones or tablets. Open this page on your computer to install StepSpark.</p>
     <p><a href="mailto:" id="email-link">Email me this page</a></p>
   </div>
+
+  <ul class="facts">
+    <li><strong>Never writes the answers</strong>It explains what each question is asking. Your student still does the work.</li>
+    <li><strong>No student account</strong>No name or email needed from your student. Free to try.</li>
+    <li><strong>Student data is never sold</strong>Not sold, and not shared with advertisers. <a href="#privacy">See how it's handled.</a></li>
+  </ul>
+
+  <section id="problem">
+    <h2>Why getting started is the hard part</h2>
+    <p>Many students can do the work once they're moving. What stops them is the start: a long assignment sheet, no obvious first move, and an evening that disappears into avoidance. Planning, organizing and starting tasks are executive function skills, and they are often harder for students with ADHD.</p>
+    <p>StepSpark takes over that one job. It reads the assignment, breaks it into small steps and shows them one at a time, beginning with an easy first step.</p>
+  </section>
 
   <section id="demo">
     <h2>Watch StepSpark work through an assignment</h2>
@@ -110,49 +146,56 @@
   </section>
 
   <section id="how">
-    <h2>How StepSpark helps</h2>
+    <h2>How StepSpark helps your student</h2>
     <ul>
-      <li><strong>One step at a time.</strong> You see only the step you're on, so you always know what to do next.</li>
-      <li><strong>A note on how to approach each step.</strong> StepSpark explains what each question is asking. It never provides the answer.</li>
-      <li><strong>Help when you're stuck.</strong> The on-screen avatar gives hints that get more detailed if you still need them.</li>
-      <li><strong>No switching tabs.</strong> The steps and the avatar sit on the page you're already working on.</li>
-      <li><strong>Optional focus timer.</strong> A 25-minute timer for each step, and an avatar that levels up as you finish steps.</li>
+      <li><strong>One step at a time.</strong> Your student sees only the step they're on, so a big assignment never looks like a wall.</li>
+      <li><strong>An easy first step.</strong> Plans begin with a small action, such as opening a blank document, to get past the freeze.</li>
+      <li><strong>A note on each step.</strong> It explains what the question is asking and a short way to approach it. It never gives the answer.</li>
+      <li><strong>Help when stuck.</strong> The on-screen avatar gives hints that get more detailed only if your student still needs them.</li>
+      <li><strong>No switching tabs.</strong> The steps and avatar sit on the page your student is already working on, so there's no detour to a chatbot or other site.</li>
+      <li><strong>Optional focus timer.</strong> A 25-minute timer for each step, and an avatar that levels up as steps are finished.</li>
     </ul>
-    <p class="note">StepSpark can miss parts of complicated PDFs, such as tables, graphs and long structured prompts. Skim the steps against your assignment sheet before you start.</p>
+    <p class="note">StepSpark can miss parts of complicated PDFs, such as tables, graphs and long structured prompts. Have your student skim the steps against the assignment sheet before starting.</p>
   </section>
 
-  <section id="what">
-    <h2>What is a Chrome extension?</h2>
-    <p>A Chrome extension is a small add-on for the Chrome web browser, the way an app adds features to a phone. It isn't a separate program. You install it from the Chrome Web Store in a few clicks, and it adds a feature to the browser. StepSpark adds a step-by-step helper next to the page your student is already working on.</p>
-    <ul>
-      <li><strong>It's easy to remove.</strong> Right-click the StepSpark icon in the Chrome toolbar and choose "Remove from Chrome."</li>
-      <li><strong>It only works in Chrome on a computer.</strong> It does nothing on phones and tablets.</li>
-      <li><strong>School-managed computers may block it.</strong> Some schools stop students from adding extensions. If the install button is missing or greyed out, that is the likely reason. Your student can use a personal computer instead.</li>
+  <section id="privacy" class="panel">
+    <h2>Your student's data is never sold</h2>
+    <p>Students upload schoolwork to StepSpark, so you should know exactly what happens to it.</p>
+    <ul class="promises">
+      <li><strong>We never sell student data.</strong></li>
+      <li><strong>We never share it with advertisers or data brokers.</strong> StepSpark shows no ads.</li>
+      <li><strong>No student account.</strong> We don't ask your student for a name or email. Each install is identified only by a random ID.</li>
+      <li><strong>Analytics are anonymous counts.</strong> For example, how many steps were finished. They never include assignment text.</li>
+      <li><strong>Assignment text is used for one thing:</strong> generating your student's steps.</li>
     </ul>
+    <h3 style="margin:0 0 4px;font-size:18px;color:var(--maroon);">Who handles data to make StepSpark work</h3>
+    <dl class="flow">
+      <dt>Assignment text and uploads</dt>
+      <dd>Sent to our server and to OpenAI, our AI provider, to generate the steps and answer help requests.</dd>
+      <dt>Payments</dt>
+      <dd>Handled by Stripe. We never see card numbers. The email used at checkout is kept to confirm and restore the purchase.</dd>
+      <dt>Hosting and storage</dt>
+      <dd>Our hosting and database providers store purchase status and the anonymous usage counts above.</dd>
+    </dl>
+    <p>These companies handle data only to run StepSpark. None of it is used for advertising.</p>
+    <p>For any privacy question or request, email <a href="mailto:support@stepspark.io">support@stepspark.io</a>. Full details are in the <a href="privacy.html">privacy policy</a>.</p>
   </section>
 
-  <section id="install">
-    <h2>How to install StepSpark</h2>
-    <div class="video">
-      <video controls playsinline preload="metadata">
-        <source src="media/install.mp4#t=0.1" type="video/mp4">
-        <!-- <track kind="captions" src="media/install.vtt" srclang="en" label="English"> -->
-      </video>
-      <span class="soon">Install video coming soon</span>
-    </div>
-    <ol>
-      <li><strong>Use Chrome on a computer.</strong> Windows, Mac, Linux and Chromebook work. Phones and tablets can't install Chrome extensions.</li>
-      <li><strong>Add it from the Chrome Web Store.</strong> Open the <a href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl">StepSpark page</a>, click "Add to Chrome", then "Add extension" in the pop-up.</li>
-      <li><strong>Pin StepSpark (optional).</strong> Click the puzzle-piece icon in the Chrome toolbar, then the pin next to StepSpark. This keeps its settings one click away.</li>
-      <li><strong>Open your assignment.</strong> Open or refresh the page you're working on. The avatar appears at the bottom left and the step widget at the bottom right. Chrome blocks extensions on the Chrome Web Store and chrome:// pages, so StepSpark won't show there.</li>
-      <li><strong>Add your assignment.</strong> Name your avatar, then upload a PDF, PNG or JPEG (up to 3 MB) or paste the text. Answer any quick questions, then follow the steps.</li>
-    </ol>
-    <div class="box">
-      <p><strong>About Chrome's permission pop-up.</strong> Chrome will say StepSpark can "read and change all your data on all websites". StepSpark needs this only to show the avatar and step widget on whatever page you're studying on. It does not read page content, form fields or your browsing history. You can turn StepSpark off on any site from its toolbar popup. Details are in the <a href="privacy.html">privacy policy</a>.</p>
+  <section id="about">
+    <h2>Built by a teacher</h2>
+    <div class="about">
+      <!-- HEADSHOT: .-->
+      <img src="media/IMG_2153.jpg" alt="Brody Lloy, creator of StepSpark" width="140" height="140">
+
+      <div class="about-text">
+        <p>Hello! I'm Brody Lloy, a qualified high school teacher in Ontario (HBSc., B.Ed, OCT). Time and time again, I have seen students freeze when I give them an assignment. I often get comments like “I don’t know where to start” or “I don’t know what part to focus on”. That’s why I built StepSpark to help students get past the hardest part of any assignment: getting started. They still do the work and the answers are never directly given, but they get a structured straightforward plan to help them get it done.</p>
+        <p>Questions or suggestions? Email me at <a href="mailto:support@stepspark.io">support@stepspark.io</a>.</p>
+      </div>
     </div>
   </section>
 
   <section id="passes">
+    <!-- PRICES DEFERRED: new pricing to be dropped into this section later. Other sections avoid quoting prices so only this block needs editing. -->
     <h2>StepSpark Pro passes</h2>
     <p>After your 3 free breakdowns, a pass gives you unlimited assignment breakdowns, step help and avatar chat for the length of the pass. Passes are one-time payments. They do not renew automatically.</p>
     <div class="passes">
@@ -172,38 +215,102 @@
         <p>Seven days of full access, for a deadline crunch</p>
       </div>
     </div>
-    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. You buy a pass from inside the extension.</p>
+    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. Passes are bought from inside the extension. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
     <p class="note"><strong>Fair use.</strong> To keep StepSpark running for everyone, it sets generous daily limits per user. Normal study use should stay well within them. If you reach a limit, try again the next day or email us.</p>
   </section>
 
-  <section id="parents">
-    <h2>For parents</h2>
-    <ul>
-      <li>StepSpark organizes an assignment and explains what each question is asking. It does not write the answers for your student.</li>
-      <li>It costs nothing to try: 3 free breakdowns. After that, passes start at $2.99. They are one-time payments with no automatic renewal, and refunds are available within 7 days.</li>
-      <li>Your student buys a pass from inside the extension. Stripe handles the payment, and StepSpark never sees card numbers.</li>
-      <li>No account is needed to use StepSpark. The assignment text a student submits is sent to our server and to OpenAI to generate the steps. We do not sell data or use it for advertising. Read the <a href="privacy.html">privacy policy</a>.</li>
-      <li>StepSpark is built for high school, college and university students. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</li>
-    </ul>
+  <section id="install">
+    <h2>Setting up takes a few minutes</h2>
+    <div class="video">
+      <video controls playsinline preload="metadata">
+        <source src="media/install.mp4#t=0.1" type="video/mp4">
+        <!-- <track kind="captions" src="media/install.vtt" srclang="en" label="English"> -->
+      </video>
+      <span class="soon">Install video coming soon</span>
+    </div>
+    <ol>
+      <li><strong>Use Chrome on a computer.</strong> Windows, Mac, Linux and Chromebook work. Phones and tablets can't install Chrome extensions.</li>
+      <li><strong>Add it from the Chrome Web Store.</strong> Open the <a href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl">StepSpark page</a>, click "Add to Chrome", then "Add extension" in the pop-up.</li>
+      <li><strong>Pin StepSpark (optional).</strong> Click the puzzle-piece icon in the Chrome toolbar, then the pin next to StepSpark. This keeps its settings one click away.</li>
+      <li><strong>Open the assignment.</strong> Open or refresh the page your student is working on. The avatar appears at the bottom left and the step widget at the bottom right. Chrome blocks extensions on the Chrome Web Store and chrome:// pages, so StepSpark won't show there.</li>
+      <li><strong>Add the assignment.</strong> Name the avatar, then upload a PDF, PNG or JPEG (up to 3 MB) or paste the text. Answer any quick questions, then follow the steps.</li>
+    </ol>
+    <div class="box" id="permission">
+      <p><strong>About Chrome's permission pop-up.</strong> Chrome will say StepSpark can "read and change all your data on all websites". StepSpark needs this only to show the avatar and step widget on whatever page your student is studying on. It does not read page content, form fields or browsing history. Your student can turn StepSpark off on any site from its toolbar popup. Details are in the <a href="privacy.html">privacy policy</a>.</p>
+    </div>
   </section>
 
-  <section id="about">
-    <h2>About the creator</h2>
-    <div class="about">
-      <!-- HEADSHOT: .-->
-      <img src="media/IMG_2153.jpg" alt="Brody Lloy, creator of StepSpark" width="140" height="140">     
-      
-      <div class="about-text">
-        <p>Hello! I'm Brody Lloy, a qualified high school teacher in Ontario (HBSc., B.Ed, OCT). Time and time again, I have seen students freeze when I give them an assignment. I often get comments like “I don’t know where to start” or “I don’t know what part to focus on”. That’s why I built StepSpark to help students get past the hardest part of any assignment: getting started. They still do the work and the answers are never directly given, but they get a structured straightforward plan to help them get it done.</p>
-        <p>Questions or suggestions? Email me at <a href="mailto:support@stepspark.io">support@stepspark.io</a>.</p>
+  <section id="faq">
+    <h2>Questions parents ask</h2>
+
+    <details>
+      <summary>Will StepSpark do my student's homework?</summary>
+      <div class="answer">
+        <p>No. It organizes the assignment and explains what each question is asking, with a short note on how to approach it. Your student writes the answers.</p>
       </div>
-    </div>
+    </details>
+
+    <details>
+      <summary>Is it only for students with ADHD?</summary>
+      <div class="answer">
+        <p>No. It's designed with ADHD and executive function challenges in mind, and it suits any student who freezes at the start of an assignment. StepSpark is a study tool. It is not a medical treatment and doesn't replace support from a doctor, therapist or your student's school.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>What grades is it for?</summary>
+      <div class="answer">
+        <p>StepSpark is built for high school, college and university students.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>How do I get my student to actually use it?</summary>
+      <div class="answer">
+        <p>Try the first assignment together. Install it, upload one real assignment and look at the first step. Once your student has seen what it does with their own work, it's easier for them to decide whether it helps.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Does StepSpark report my student's activity to me?</summary>
+      <div class="answer">
+        <p>No. StepSpark does not send reports or activity to parents.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Is the avatar chat safe?</summary>
+      <div class="answer">
+        <p>Chat messages go through content moderation, and the chat has a daily limit per user. It also includes a built-in response for messages that suggest a student is in distress. Chat is meant for help with schoolwork.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Will it work on a school computer?</summary>
+      <div class="answer">
+        <p>Possibly not. Some schools stop students from adding extensions. If the install button is missing or greyed out, that is the likely reason. Your student can use a personal computer instead.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>What is a Chrome extension, and how do I remove it?</summary>
+      <div class="answer">
+        <p>A Chrome extension is a small add-on for the Chrome web browser, the way an app adds features to a phone. It isn't a separate program. To remove it, right-click the StepSpark icon in the Chrome toolbar and choose "Remove from Chrome." It only works in Chrome on a computer.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Will I be charged again after I buy a pass?</summary>
+      <div class="answer">
+        <p>No. Passes are one-time payments with no automatic renewal. Refunds are available within 7 days. See the <a href="#refunds">refund policy</a>.</p>
+      </div>
+    </details>
   </section>
 
   <section id="start">
     <h2>Ready to try it?</h2>
-    <p>Add StepSpark, upload one assignment and see the steps.</p>
-    <a class="cta" href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl">Add to Chrome</a>
+    <p>Add StepSpark, upload one assignment and see the steps. The first 3 breakdowns are free, and no account is needed.</p>
+    <a class="cta" href="https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl">Try it free in Chrome</a>
   </section>
 
   <section id="refunds">
