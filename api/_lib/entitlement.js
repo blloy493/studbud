@@ -26,7 +26,7 @@
 
 import { getRedis } from './guard.js';
 
-export const SEMESTER_DAYS = 120; // DECISION: length of one semester pass. Change here only.
+export const SEMESTER_DAYS = 150; // DECISION: length of one semester pass. Change here only.
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Pass lengths in days. Group pass is a later step (it reuses these: a group purchase mints codes that redeem as one of these).
