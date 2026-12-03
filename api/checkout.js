@@ -3,11 +3,11 @@
 // This route also serves the plan-status check (body { action: 'plan', ... }), which lives in _lib/plan.js: the api/ folder is at
 // the 12-function limit, so there is no api/plan.js. Plan requests are handed off before checkout's own guard, so they keep
 // plan's own rate caps.
-// Request:  { userId: string, plan: 'weekly' | 'semester' | 'yearly', currency?: 'usd' | 'cad' }  (all one-time passes; the group pass is a later step)
+// Request:  { userId: string, plan: 'monthly' | 'semester' | 'yearly', currency?: 'usd' | 'cad' }  (all one-time passes; the group pass is a later step)
 //   currency = what the wall showed (from /api/plan (wantPrices)). If it is missing the visitor's country decides (CA -> cad, else usd); see _lib/pricing.js.
 // Response: { url: string }  (the extension opens it in a new tab, from a student click only)
 //
-// Requires env vars: STRIPE_SECRET_KEY, STRIPE_PRICE_WEEKLY, STRIPE_PRICE_SEMESTER, STRIPE_PRICE_YEARLY, SITE_URL (no trailing slash).
+// Requires env vars: STRIPE_SECRET_KEY, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_SEMESTER, STRIPE_PRICE_YEARLY, SITE_URL (no trailing slash).
 // Pass lengths live in entitlement.js (PASS_DAYS). The plan name travels to the webhook in the session metadata.
 // SITE_URL must serve /thanks.html and /cancelled.html (plain static pages are enough).
 // The Stripe API version is not pinned here, so the account's default version applies.
@@ -28,7 +28,7 @@ function getStripe() {
 }
 
 const PLANS = {
-  weekly: { mode: 'payment', priceEnv: 'STRIPE_PRICE_WEEKLY' },
+  monthly: { mode: 'payment', priceEnv: 'STRIPE_PRICE_MONTHLY' }, // replaced weekly; weekly is no longer sold (PASS_DAYS keeps it for existing buyers)
   semester: { mode: 'payment', priceEnv: 'STRIPE_PRICE_SEMESTER' },
   yearly: { mode: 'payment', priceEnv: 'STRIPE_PRICE_YEARLY' },
 };

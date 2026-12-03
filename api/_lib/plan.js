@@ -14,8 +14,8 @@
 //   allowance     { plan, stuck, chat } the totals for that window, so the UI can show "2 of 3 left"
 //   window        'lifetime' = the free allowance never resets (3 free plans, then the wall) | 'month' = monthly trickle
 //   resetsAt      ms timestamp of the next monthly reset (00:00 UTC on the 1st); 0 when window is 'lifetime': do NOT print a date
-// With wantPrices:true the response also carries { currency: 'usd' | 'cad', prices: { weekly, semester, yearly } | null }
-//   each price = { amount: minor units (cents), currency, display: '$5' } (the UI adds the "CAD" / "USD" label). Send wantPrices only when
+// With wantPrices:true the response also carries { currency: 'usd' | 'cad', prices: { monthly, semester, yearly } | null }
+//   each price = { amount: minor units (cents), currency, display: '$14.99' } (the UI adds the "CAD" / "USD" label). Send wantPrices only when
 //   the wall is about to be shown. prices is null if Stripe could not be read: show the plans with "price shown at checkout" instead of
 //   amounts. Send the `currency` you showed to /api/checkout so the charge matches the wall. See _lib/pricing.js.
 // paid / exp / canManage keep their old meaning, so installed clients keep working.

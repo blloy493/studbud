@@ -5,7 +5,7 @@
 // Currency: CAD for visitors in Canada, USD for everyone else. The country comes from the `x-vercel-ip-country` request
 // header that Vercel adds. A student on a VPN or travelling gets the other currency; that is accepted.
 //
-// Prices: each plan's Stripe Price (STRIPE_PRICE_WEEKLY / _SEMESTER / _YEARLY, the same env vars checkout.js uses) must have
+// Prices: each plan's Stripe Price (STRIPE_PRICE_MONTHLY / _SEMESTER / _YEARLY, the same env vars checkout.js uses) must have
 // an amount in both currencies. Assumption: ONE Price per plan that carries both currencies as currency_options (not a separate
 // Price per currency). If you created separate Prices per currency instead, this needs a different lookup.
 //
@@ -16,7 +16,7 @@ import Stripe from 'stripe';
 
 export const CURRENCIES = ['usd', 'cad'];
 export const PRICE_ENV = {
-  weekly: 'STRIPE_PRICE_WEEKLY',
+  monthly: 'STRIPE_PRICE_MONTHLY',
   semester: 'STRIPE_PRICE_SEMESTER',
   yearly: 'STRIPE_PRICE_YEARLY',
 };
@@ -58,7 +58,7 @@ export function formatAmount(minor, currency) {
   }).format(minor / 100);
 }
 
-// { weekly: { amount, currency, display }, semester: {...}, yearly: {...} }. Throws if a price is missing or has no amount in
+// { monthly: { amount, currency, display }, semester: {...}, yearly: {...} }. Throws if a price is missing or has no amount in
 // `currency`; the caller decides how to fail (api/plan.js fails soft).
 export async function getPrices(currency) {
   const hit = cache.get(currency);

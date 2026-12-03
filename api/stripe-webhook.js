@@ -4,11 +4,11 @@
 // Requires env vars: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET.
 //
 // Events to enable on the webhook endpoint (nothing else is handled):
-//   checkout.session.completed   a pass purchase (weekly / semester / yearly), including $0 promo-code checkouts
+//   checkout.session.completed   a pass purchase (monthly / semester / yearly; weekly only for old sessions), including $0 promo-code checkouts
 //   invoice.paid                 subscription renewals only (billing_reason === 'subscription_cycle')
 //   customer.subscription.deleted  subscription ended (immediate cancel, or period end after a scheduled cancel)
 // A scheduled cancel needs no handling: access simply stops at the stored period end.
-// invoice.paid and customer.subscription.deleted only matter for installs that bought the old monthly subscription; passes are one-time payments.
+// invoice.paid and customer.subscription.deleted only matter for installs that bought the old recurring monthly subscription (the new monthly plan is a one-time 30-day pass); passes are one-time payments.
 // Refunds and disputes are NOT handled: do those by hand for now.
 
 import Stripe from 'stripe';

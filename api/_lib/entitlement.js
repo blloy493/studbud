@@ -30,7 +30,7 @@ export const SEMESTER_DAYS = 120; // DECISION: length of one semester pass. Chan
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Pass lengths in days. Group pass is a later step (it reuses these: a group purchase mints codes that redeem as one of these).
-export const PASS_DAYS = { weekly: 7, semester: SEMESTER_DAYS, yearly: 365 };
+export const PASS_DAYS = { weekly: 7, monthly: 30, semester: SEMESTER_DAYS, yearly: 365 }; // weekly kept for existing buyers and late events
 
 export const USER_ID_RE = /^[A-Za-z0-9_-]{8,64}$/; // same pattern as breakdown.js
 

@@ -45,8 +45,8 @@ const UPLOAD_EVENTS = [
 // wall_reason_*: optional one-tap "not now" reason (too expensive / would use a chatbot / don't need it yet / just trying).
 // free_upload_1..3: the student's Nth successful free upload (sent by the client after a breakdown succeeds). The server-side
 // counter in the entitlement check is the source of truth for the limit; these only show how many students reach each step.
-// checkout_opened_<plan>: the student opened Stripe Checkout for that plan (this is the plan-selected signal; 'group' is
-// kept so older installs still record).
+// checkout_opened_<plan>: the student opened Stripe Checkout for that plan (this is the plan-selected signal). Current plans:
+// monthly, semester, yearly. 'weekly' and 'group' are kept so older installs still record.
 // checkout_completed: the extension detected the paid entitlement after checkout. This is client-detected and will
 // under-count if the student closes the tab before it fires, so use the Stripe webhook records as the source of truth for purchases.
 const WALL_EVENTS = [
@@ -57,7 +57,8 @@ const FREE_UPLOAD_EVENTS = ['free_upload_1', 'free_upload_2', 'free_upload_3'];
 const BILLING_EVENTS = [
   ...WALL_EVENTS,
   ...FREE_UPLOAD_EVENTS,
-  'checkout_opened_weekly', 'checkout_opened_semester', 'checkout_opened_yearly', 'checkout_opened_group',
+  'checkout_opened_monthly', 'checkout_opened_semester', 'checkout_opened_yearly',
+  'checkout_opened_weekly', 'checkout_opened_group', // legacy: weekly was replaced by monthly; kept so older installs still record
   'checkout_completed',
 ];
 
