@@ -6,6 +6,9 @@
 // Request:  { userId: string, plan: 'monthly' | 'semester' | 'yearly', currency?: 'usd' | 'cad' }  (all one-time passes; the group pass is a later step)
 //   currency = what the wall showed (from /api/plan (wantPrices)). If it is missing the visitor's country decides (CA -> cad, else usd); see _lib/pricing.js.
 // Response: { url: string }  (the extension opens it in a new tab, from a student click only)
+// Parent purchase (from the site, no install): { kind: 'code', plan, currency? }. No userId and no client_reference_id; the session
+//   metadata carries kind:'code', the webhook mints a code, and success_url is thanks.html?session_id=... which shows it.
+// Code actions (body { action: 'code' | 'redeem', ... }) are handed to _lib/codes.js before this route's own guard, like 'plan'.
 //
 // Requires env vars: STRIPE_SECRET_KEY, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_SEMESTER, STRIPE_PRICE_YEARLY, SITE_URL (no trailing slash).
 // Pass lengths live in entitlement.js (PASS_DAYS). The plan name travels to the webhook in the session metadata.
@@ -17,6 +20,7 @@ import { guard } from './_lib/guard.js';
 import { USER_ID_RE } from './_lib/entitlement.js';
 import { currencyFor } from './_lib/pricing.js';
 import { handlePlan } from './_lib/plan.js';
+import { handleCode } from './_lib/codes.js';
 
 let stripe;
 function getStripe() {
@@ -36,12 +40,16 @@ const PLANS = {
 export default async function handler(req, res) {
   // Plan-status requests (action: 'plan') go to _lib/plan.js, before this route's own guard and its lower caps.
   if (req.body && req.body.action === 'plan') return handlePlan(req, res);
+  if (req.body && (req.body.action === 'code' || req.body.action === 'redeem')) return handleCode(req, res);
+
+  // A parent buying a code from the site (no install id). Only this path accepts the site's origin.
+  const forParent = Boolean(req.body) && req.body.kind === 'code';
 
   // Guesses sized for a ~100-person beta: tune from real usage.
-  if (!(await guard(req, res, { name: 'checkout', ipDailyCap: 100, globalDailyCap: 2000 }))) return;
+  if (!(await guard(req, res, { name: forParent ? 'checkout_code' : 'checkout', allowSite: forParent, ipDailyCap: 100, globalDailyCap: 2000 }))) return;
 
   const { userId, plan, currency: shownCurrency } = req.body || {};
-  if (typeof userId !== 'string' || !USER_ID_RE.test(userId)) {
+  if (!forParent && (typeof userId !== 'string' || !USER_ID_RE.test(userId))) {
     return res.status(400).json({ error: 'Update StepSpark to the latest version and try again.' });
   }
   const cfg = typeof plan === 'string' ? PLANS[plan] : undefined;
@@ -60,10 +68,14 @@ export default async function handler(req, res) {
       mode: cfg.mode,
       line_items: [{ price, quantity: 1 }],
       currency, // 'usd' | 'cad': picks that amount from the Price's currency_options (the Price must have it)
-      client_reference_id: userId, // the webhook maps the payment back to this install with it
-      metadata: { plan }, // the webhook reads the pass length from this
+      // Student purchase: client_reference_id maps the payment back to this install. Parent purchase: no install, so the
+      // webhook mints a code instead (kind: 'code') and thanks.html shows it.
+      ...(forParent ? {} : { client_reference_id: userId }),
+      metadata: forParent ? { plan, kind: 'code' } : { plan }, // the webhook reads the pass length from this
       allow_promotion_codes: true, // promo and gift codes are entered on the Stripe page
-      success_url: `${process.env.SITE_URL}/thanks.html`,
+      success_url: forParent
+        ? `${process.env.SITE_URL}/thanks.html?session_id={CHECKOUT_SESSION_ID}` // Stripe fills in the placeholder
+        : `${process.env.SITE_URL}/thanks.html`,
       cancel_url: `${process.env.SITE_URL}/cancelled.html`,
     };
     const session = await getStripe().checkout.sessions.create(params);

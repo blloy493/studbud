@@ -3,12 +3,15 @@
 // Requires env vars: STUDBUD_INTEREST_KV_REST_API_URL, STUDBUD_INTEREST_KV_REST_API_TOKEN
 // Optional env var:  STUDBUD_EXTENSION_IDS  comma-separated Chrome extension ids allowed to call the API
 //                    (the Web Store id AND your unpacked dev id; find them at chrome://extensions)
+// Optional env var:  SITE_ORIGINS  comma-separated site origins (https://stepspark.io,https://www.stepspark.io) for allowSite routes.
+//                    Defaults to the origin of SITE_URL.
 //
 // What guard() does, in order:
 //   1. CORS headers. With STUDBUD_EXTENSION_IDS set, only chrome-extension://<id> origins are echoed back.
 //   2. Answers OPTIONS, rejects anything but POST (405).
 //   3. Origin check (403) when STUDBUD_EXTENSION_IDS is set. Requests with a missing or foreign Origin are refused.
 //      This stops casual abuse (curl, other websites). A script can fake the header, so it is a speed bump, not a lock.
+//      Routes that pass allowSite:true (parent checkout, code lookup) also accept the site's own origin (SITE_ORIGINS below).
 //   4. Per-IP daily cap (429). The IP is SHA-256 hashed before it is used as a Redis key, never stored raw.
 //   5. Global daily cap (503), a circuit breaker for cost. It only counts requests that passed the IP cap, so one noisy
 //      client cannot lock everyone out by itself. It does not stop many different IPs: its job is protecting your OpenAI bill.
@@ -25,6 +28,19 @@ const ALLOWED_ORIGINS = (process.env.STUDBUD_EXTENSION_IDS || '')
   .map((s) => s.trim())
   .filter(Boolean)
   .map((id) => `chrome-extension://${id}`);
+
+// The site's own origins (landing page, thanks page). Only routes that pass allowSite:true accept them.
+function originOf(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return '';
+  }
+}
+const SITE_ORIGINS = (process.env.SITE_ORIGINS || originOf(process.env.SITE_URL || ''))
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const COUNTER_TTL_SEC = 60 * 60 * 48;
 
@@ -61,11 +77,14 @@ async function bumpDaily(r, key) {
 //   guardCaps:    per-IP and global daily caps. Endpoints with a paid tier call it only when hasPaidAccess(userId) is false
 //                 (entitlement.js), so a shared school network or a busy day never blocks someone who paid. Per-user caps still apply.
 // Both return true if the handler should continue. Otherwise the response has already been sent.
-export async function guardRequest(req, res, name) {
+export async function guardRequest(req, res, name, opts = {}) {
   const origin = req.headers.origin;
   const restrict = ALLOWED_ORIGINS.length > 0;
+  const isSite = SITE_ORIGINS.includes(origin);
 
-  res.setHeader('Access-Control-Allow-Origin', restrict ? (ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]) : '*');
+  // CORS echoes a site origin on every route (the preflight carries no body, so it cannot know the route); the 403 below still
+  // refuses it everywhere except routes that pass allowSite:true.
+  res.setHeader('Access-Control-Allow-Origin', restrict ? (ALLOWED_ORIGINS.includes(origin) || isSite ? origin : ALLOWED_ORIGINS[0]) : '*');
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -79,7 +98,7 @@ export async function guardRequest(req, res, name) {
     return false;
   }
 
-  if (restrict && !ALLOWED_ORIGINS.includes(origin)) {
+  if (restrict && !ALLOWED_ORIGINS.includes(origin) && !(opts.allowSite && isSite)) {
     // Logged so a wrong extension id in the env var is easy to spot in the Vercel logs.
     console.warn(`[guard:${name}] rejected origin:`, origin || '(none)');
     res.status(403).json({ error: 'Forbidden' });
@@ -114,7 +133,7 @@ export async function guardCaps(req, res, { name, ipDailyCap, globalDailyCap }) 
 
 // Both steps, for endpoints with no paid tier.
 export async function guard(req, res, opts) {
-  return (await guardRequest(req, res, opts.name)) && (await guardCaps(req, res, opts));
+  return (await guardRequest(req, res, opts.name, opts)) && (await guardCaps(req, res, opts));
 }
 
 // Gives back one use of a per-user cap when the request failed on our side or upstream (not the student's fault). Never throws.

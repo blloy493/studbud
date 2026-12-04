@@ -28,6 +28,14 @@
   .wordmark .spark { color: #fff; }
   .brand-icon { width: 40px; height: 40px; flex: 0 0 auto; display: block; margin-top: -6px; }
   header a:focus-visible { outline-color: var(--stone); }
+  [hidden] { display: none !important; }
+  .code-box { margin: 28px 0 18px; padding: 22px 20px; background: #fff; border: 2px solid var(--maroon); border-radius: 10px; }
+  .code-box p { margin: 0; }
+  .code { margin: 4px 0 6px; font: 700 clamp(30px, 9vw, 46px)/1.1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; letter-spacing: 0.1em; color: var(--maroon); overflow-wrap: anywhere; }
+  .code-plan { color: var(--muted); font-size: 15px; }
+  .btn { margin: 0 0 14px; padding: 13px 22px; background: var(--gold); color: var(--maroon); border: 0; border-radius: 8px; font: 700 17px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
+  .btn:hover { background: #cca64c; }
+  .btn:focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -42,11 +50,12 @@
           <path d="M56 2 Q58 18 74 20 Q58 22 56 38 Q54 22 38 20 Q54 18 56 2 Z" fill="#fff"/>
         </svg>
       </a></p>
-    <h1>You're all set!</h1>
-    <p>Thank you for your purchase.</p>
+    <h1 id="title">You're all set!</h1>
+    <p id="subtitle">Thank you for your purchase.</p>
   </div>
 </header>
 <main class="wrap">
+<div id="student">
 <h2>What to do now</h2>
 <ol>
   <li>Close this tab.</li>
@@ -54,8 +63,108 @@
   <li>If StepSpark still shows the free plan after a minute, refresh that page.</li>
 </ol>
 <p>Still not showing? Email <a href="mailto:support@stepspark.io">support@stepspark.io</a> from the address you used at checkout and tell us which pass you bought.</p>
-<p>Changed your mind? You can get a full refund within 7 days. See the <a href="/#refunds">refund policy</a>.</p>
+<p>Changed your mind? You can get a full refund within 14 days of when your pass starts. See the <a href="/#refunds">refund policy</a>.</p>
+</div>
+<div id="parent" hidden>
+  <div class="code-box" role="status" aria-live="polite">
+    <p id="code-status">Getting your code…</p>
+    <p id="code-value" class="code" hidden></p>
+    <p id="code-plan" class="code-plan" hidden></p>
+  </div>
+  <button id="copy-msg" class="btn" type="button" hidden>Copy a message to send</button>
+  <p id="copy-done" hidden>Copied. Paste it into a text or email to your child.</p>
+  <h2>What your child does</h2>
+  <ol>
+    <li>Add StepSpark to Chrome using the link in your message.</li>
+    <li>Open StepSpark, choose “Have a code from a parent?” and enter the code above.</li>
+  </ol>
+  <p>The pass starts when your child enters the code, not today. Save this page’s link: it always shows the code.</p>
+  <p>Lost the code or something looks wrong? Email <a href="mailto:support@stepspark.io">support@stepspark.io</a> from the address you used at checkout.</p>
+  <p>Changed your mind? You can get a full refund within 14 days after your child enters the code. If the code has not been used, you can get a full refund within 180 days of purchase. See the <a href="/#refunds">refund policy</a>.</p>
+</div>
 <footer><p><a href="/">Back to StepSpark</a></p></footer>
 </main>
+<script>
+// Parent purchase: thanks.html?session_id=... shows the code the webhook minted for that Checkout Session.
+// Without session_id this page is the normal student thank-you and nothing below runs.
+(function () {
+  var sessionId = new URLSearchParams(location.search).get('session_id');
+  if (!sessionId) return;
+
+  // TODO: set to the StepSpark Chrome Web Store listing URL.
+  var STORE_URL = 'https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl';
+  var PLAN = { monthly: '1-month pass', semester: 'semester pass', yearly: '1-year pass' };
+  var MAX_TRIES = 20; // about 30 seconds: the webhook normally runs within a few seconds
+
+  function $(id) { return document.getElementById(id); }
+  $('student').hidden = true;
+  $('parent').hidden = false;
+  $('title').textContent = 'Your code is ready';
+
+  var tries = 0;
+  function retry() {
+    tries += 1;
+    if (tries >= MAX_TRIES) {
+      $('code-status').textContent = 'Your payment went through, but the code is taking longer than usual. Reload this page in a minute. If it is still missing, email support@stepspark.io from the address you used at checkout.';
+      return;
+    }
+    setTimeout(poll, 1500);
+  }
+
+  function poll() {
+    fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'code', sessionId: sessionId })
+    })
+      .then(function (r) {
+        if (r.status === 400) { $('code-status').textContent = 'We could not find this purchase. Use the link from your checkout, or email support@stepspark.io.'; return null; }
+        return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status));
+      })
+      .then(function (d) {
+        if (d === null) return;
+        if (d && d.ready) show(d); else retry();
+      })
+      .catch(retry);
+  }
+
+  function messageFor(code, plan) {
+    return 'I got you a StepSpark ' + (PLAN[plan] || 'pass') + '. It breaks any assignment into small steps you follow one at a time.\n\n' +
+      '1. Add StepSpark to Chrome: ' + STORE_URL + '\n' +
+      '2. Open it on any page, choose "Have a code from a parent?" and enter: ' + code + '\n\n' +
+      'Your pass starts when you enter the code.';
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy') ? resolve() : reject(new Error('copy failed')); } catch (e) { reject(e); }
+      document.body.removeChild(t);
+    });
+  }
+
+  function show(d) {
+    $('code-status').hidden = true;
+    $('code-value').textContent = d.code;
+    $('code-value').hidden = false;
+    $('code-plan').textContent = (PLAN[d.plan] || 'Pass') + (d.redeemed ? ' · already used' : '');
+    $('code-plan').hidden = false;
+    if (d.redeemed) return;
+    var btn = $('copy-msg');
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      copy(messageFor(d.code, d.plan)).then(function () { $('copy-done').hidden = false; }, function () {
+        $('copy-done').textContent = 'Could not copy automatically. Select the code above and send it to your child.';
+        $('copy-done').hidden = false;
+      });
+    });
+  }
+
+  poll();
+})();
+</script>
 </body>
 </html>

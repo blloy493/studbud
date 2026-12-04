@@ -4,7 +4,8 @@
 // Requires env vars: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET.
 //
 // Events to enable on the webhook endpoint (nothing else is handled):
-//   checkout.session.completed   a pass purchase (monthly / semester / yearly; weekly only for old sessions), including $0 promo-code checkouts
+//   checkout.session.completed   a pass purchase (monthly / semester / yearly; weekly only for old sessions), including $0 promo-code checkouts.
+//                                A session with metadata.kind === 'code' is a parent purchase: it mints a code (see _lib/codes.js) instead of granting a pass.
 //   invoice.paid                 subscription renewals only (billing_reason === 'subscription_cycle')
 //   customer.subscription.deleted  subscription ended (immediate cancel, or period end after a scheduled cancel)
 // A scheduled cancel needs no handling: access simply stops at the stored period end.
@@ -14,6 +15,7 @@
 import Stripe from 'stripe';
 import { getRedis } from './_lib/guard.js';
 import { USER_ID_RE, PASS_DAYS, grantUntil, extendPass, endNow, userIdForCustomer, recordServerEvent } from './_lib/entitlement.js';
+import { createCodeForSession } from './_lib/codes.js';
 
 // Stripe's signature is computed over the unparsed body, so Vercel's body parsing must be off.
 // Verify this works on your project in test mode (the Stripe CLI `stripe listen` + `stripe trigger` is enough).
@@ -37,7 +39,16 @@ function periodEnd(sub) {
   return (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || sub.current_period_end;
 }
 
+// A parent bought a pass for a student: mint the code the thanks page will show. Idempotent per session, so a retry is harmless.
+async function onCodePurchase(session) {
+  if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return; // not paid yet
+  const plan = session.metadata && session.metadata.plan;
+  if (!PASS_DAYS[plan]) throw new Error(`unknown pass plan "${plan}" on code session ${session.id}`); // 500: visible in Stripe's failed-webhook list
+  await createCodeForSession(session.id, plan);
+}
+
 async function onCheckoutCompleted(session) {
+  if (session.metadata && session.metadata.kind === 'code') return onCodePurchase(session);
   const userId = session.client_reference_id;
   if (typeof userId !== 'string' || !USER_ID_RE.test(userId)) {
     console.error('[stripe-webhook] checkout without a valid client_reference_id:', session.id);

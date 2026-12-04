@@ -66,6 +66,11 @@ const BILLING_EVENTS = [
 // finished screen (done). Counts only: the shared text is never sent here.
 const SHARE_EVENTS = ['share_copied_menu', 'share_copied_done'];
 
+// Parent handoff: parent_link_copied = the student tapped "Ask a parent" on the wall (the message is never sent here);
+// code_field_opened = the student opened the "Have a code from a parent?" field. Redemptions are counted server-side
+// (code_redeemed_<plan>, code_invalid, code_used in events:u:<userId>, and stats:codes for purchases), so they are not listed here.
+const PARENT_EVENTS = ['parent_link_copied', 'code_field_opened'];
+
 const EVENTS = new Set([
   'plan_created', 'steps_added', 'step_completed', 'plan_completed', 'finish_yes', 'finish_no',
   'limit_hit', 'upgrade_click', 'price_3', 'price_5', 'price_8', 'price_none',
@@ -76,6 +81,7 @@ const EVENTS = new Set([
   ...UPLOAD_EVENTS,
   ...BILLING_EVENTS,
   ...SHARE_EVENTS,
+  ...PARENT_EVENTS,
 ]);
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 

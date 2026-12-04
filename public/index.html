@@ -73,6 +73,9 @@
   .pass .price { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
   .pass p { margin: 0; color: var(--muted); font-size: 15px; }
   .note { color: var(--muted); font-size: 16px; }
+  .pass .cta { display: block; width: 100%; margin-top: 14px; border: 0; font: inherit; font-weight: 700; text-align: center; cursor: pointer; }
+  .pass .cta[disabled] { opacity: 0.6; cursor: wait; }
+  .buy-error { color: #8a1c1c; font-size: 16px; }
 
   details { background: #fff; border: 1px solid var(--stone); border-radius: 8px; margin: 0 0 10px; }
   details summary { cursor: pointer; padding: 14px 16px; font-weight: 700; color: var(--maroon); }
@@ -198,24 +201,29 @@
     <!-- Prices and pass lengths must match Stripe (USD amounts) and PASS_DAYS in api/_lib/entitlement.js. Other sections avoid quoting prices so only this block needs editing. -->
     <h2>StepSpark Pro passes</h2>
     <p>After your 3 free breakdowns, a pass gives you unlimited assignment breakdowns, step help and avatar chat for the length of the pass. Passes are one-time payments. They do not renew automatically.</p>
+    <p><strong>Buying for your student?</strong> Choose a pass below and pay on Stripe's secure page. You'll get a code to give your student. They enter it in StepSpark, and the pass starts then, not at purchase. Students can also buy a pass themselves from inside the extension.</p>
     <div class="passes">
       <div class="pass">
         <h3>Monthly pass</h3>
         <p class="price">$14.99</p>
         <p>30 days of full access, for when you need it most</p>
+        <button class="cta" type="button" data-plan="monthly">Buy for your student</button>
       </div>
       <div class="pass">
         <h3>Semester pass</h3>
         <p class="price">$39.99</p>
         <p>Five months (150 days) of full access</p>
+        <button class="cta" type="button" data-plan="semester">Buy for your student</button>
       </div>
       <div class="pass">
         <h3>Yearly pass</h3>
         <p class="price">$64.99</p>
         <p>A full year (365 days) of full access</p>
+        <button class="cta" type="button" data-plan="yearly">Buy for your student</button>
       </div>
     </div>
-    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. Passes are bought from inside the extension. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
+    <p id="buy-error" class="buy-error" role="alert" hidden></p>
+    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. Students can buy a pass from inside the extension, and parents can buy one on this page. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
     <p class="note"><strong>Fair use.</strong> To keep StepSpark running for everyone, it sets generous daily limits per user. Normal study use should stay well within them. If you reach a limit, try again the next day or email us.</p>
   </section>
 
@@ -300,9 +308,16 @@
     </details>
 
     <details>
+      <summary>Can I buy a pass for my student?</summary>
+      <div class="answer">
+        <p>Yes. Choose a pass in the <a href="#passes">passes section</a> and pay on Stripe's secure page. You'll get a code to give your student. They add StepSpark to Chrome, choose "Have a code from a parent?" and enter it. The pass starts when they enter the code.</p>
+      </div>
+    </details>
+
+    <details>
       <summary>Will I be charged again after I buy a pass?</summary>
       <div class="answer">
-        <p>No. Passes are one-time payments with no automatic renewal. Refunds are available within 7 days. See the <a href="#refunds">refund policy</a>.</p>
+        <p>No. Passes are one-time payments with no automatic renewal. Refunds are available within 14 days of when a pass starts. See the <a href="#refunds">refund policy</a>.</p>
       </div>
     </details>
   </section>
@@ -315,7 +330,8 @@
 
   <section id="refunds">
     <h2>Refund policy</h2>
-    <p>You can get a full refund within 7 days of purchase. Email <a href="mailto:support@stepspark.io">support@stepspark.io</a> from the address you used at checkout and tell us which pass you bought. We reply within about 2 business days. A refund ends your access to that pass.</p>
+    <p>You can get a full refund within 14 days of when your pass starts. A pass starts when you pay or, for a pass a parent or guardian bought for a student, when the student enters the code. If the code has not been entered, you can get a full refund within 180 days of purchase.</p>
+    <p>Email <a href="mailto:support@stepspark.io">support@stepspark.io</a> from the address you used at checkout and tell us which pass you bought. We reply within about 2 business days. A refund ends your access to that pass, and a refunded code stops working.</p>
   </section>
 
   <section id="support">
@@ -333,6 +349,37 @@
   document.querySelectorAll('.video video').forEach(function (v) {
     var show = function () { v.parentNode.classList.add('ready'); };
     if (v.readyState >= 1) show(); else v.addEventListener('loadedmetadata', show);
+  });
+  var buyError = document.getElementById('buy-error');
+  var buyButtons = document.querySelectorAll('button[data-plan]');
+  buyButtons.forEach(function (btn) {
+    btn.dataset.label = btn.textContent;
+    btn.addEventListener('click', function () {
+      buyError.hidden = true;
+      btn.disabled = true;
+      btn.textContent = 'Opening checkout\u2026';
+      fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'code', plan: btn.dataset.plan })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (res.ok && res.d && res.d.url) { location.href = res.d.url; return; }
+          throw new Error('no checkout url');
+        })
+        .catch(function () {
+          buyError.textContent = 'We could not open checkout. Try again, or email support@stepspark.io.';
+          buyError.hidden = false;
+          btn.disabled = false;
+          btn.textContent = btn.dataset.label;
+        });
+    });
+  });
+  // Coming back from Stripe with the Back button restores the page as it was left: reset the buttons.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    buyButtons.forEach(function (b) { b.disabled = false; b.textContent = b.dataset.label; });
   });
   var m = document.getElementById('email-link');
   if (m) m.href = 'mailto:?subject=' + encodeURIComponent('Install StepSpark on your computer') +
