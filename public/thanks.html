@@ -36,6 +36,9 @@
   .btn { margin: 0 0 14px; padding: 13px 22px; background: var(--gold); color: var(--maroon); border: 0; border-radius: 8px; font: 700 17px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
   .btn:hover { background: #cca64c; }
   .btn:focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
+  a.btn { display: inline-block; text-decoration: none; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+  .btn-row .btn { margin: 0; }
 </style>
 </head>
 <body>
@@ -71,7 +74,11 @@
     <p id="code-value" class="code" hidden></p>
     <p id="code-plan" class="code-plan" hidden></p>
   </div>
-  <button id="copy-msg" class="btn" type="button" hidden>Copy a message to send</button>
+  <div class="btn-row">
+    <button id="copy-msg" class="btn" type="button" hidden>Copy a message to send</button>
+    <a id="email-msg" class="btn" href="#" hidden>Email this code</a>
+  </div>
+  <p id="email-hint" class="code-plan" hidden>Email opens in your email app. Send it to your child, or to yourself to keep a copy.</p>
   <p id="copy-done" hidden>Copied. Paste it into a text or email to your child.</p>
   <h2>What your child does</h2>
   <ol>
@@ -91,7 +98,7 @@
   var sessionId = new URLSearchParams(location.search).get('session_id');
   if (!sessionId) return;
 
-  // TODO: set to the StepSpark Chrome Web Store listing URL.
+  // The StepSpark Chrome Web Store listing.
   var STORE_URL = 'https://chromewebstore.google.com/detail/stepspark/hikcbklcpmfjpedokmefcffndjmbggnl';
   var PLAN = { monthly: '1-month pass', semester: 'semester pass', yearly: '1-year pass' };
   var MAX_TRIES = 20; // about 30 seconds: the webhook normally runs within a few seconds
@@ -155,6 +162,13 @@
     if (d.redeemed) return;
     var btn = $('copy-msg');
     btn.hidden = false;
+    // Email this code: a mailto link with no recipient, so the parent picks who gets it (the child, or themselves as a copy).
+    // Line breaks are CRLF, which is what mailto links expect.
+    var mail = $('email-msg');
+    mail.href = 'mailto:?subject=' + encodeURIComponent('Your StepSpark pass code') +
+      '&body=' + encodeURIComponent(messageFor(d.code, d.plan).replace(/\n/g, '\r\n'));
+    mail.hidden = false;
+    $('email-hint').hidden = false;
     btn.addEventListener('click', function () {
       copy(messageFor(d.code, d.plan)).then(function () { $('copy-done').hidden = false; }, function () {
         $('copy-done').textContent = 'Could not copy automatically. Select the code above and send it to your child.';
