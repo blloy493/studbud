@@ -24,7 +24,7 @@ function studentMessage(code, plan) {
 function emailBody(code, plan, sessionId) {
   const pageLink = process.env.SITE_URL ? `${process.env.SITE_URL}/thanks.html?session_id=${encodeURIComponent(sessionId)}` : '';
   return [
-    'Thanks for buying StepSpark for your student.',
+    'Thanks for buying StepSpark Pro for your student.',
     '',
     `Your code: ${code}  (${PLAN[plan] || 'pass'})`,
     '',
@@ -34,10 +34,13 @@ function emailBody(code, plan, sessionId) {
     studentMessage(code, plan),
     '----------------------------------------',
     '',
-    'The pass starts when your student enters the code, not today.',
+    'The pass starts only when your student enters the code, not today.',
     ...(pageLink ? ['', `This code is also saved at: ${pageLink}`] : []),
     '',
     'Questions, or something looks wrong? Reply to this email.',
+    '',
+    'Here is to clearer assignments, one step at a time.',
+    '- The StepSpark Team'
   ].join('\n');
 }
 
