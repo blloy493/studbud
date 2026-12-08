@@ -6,6 +6,7 @@
 // Events to enable on the webhook endpoint (nothing else is handled):
 //   checkout.session.completed   a pass purchase (monthly / semester / yearly; weekly only for old sessions), including $0 promo-code checkouts.
 //                                A session with metadata.kind === 'code' is a parent purchase: it mints a code (see _lib/codes.js) instead of granting a pass.
+//                                It also emails the code to the buyer (see _lib/codeEmail.js). Needs RESEND_API_KEY; optional EMAIL_FROM.
 //   invoice.paid                 subscription renewals only (billing_reason === 'subscription_cycle')
 //   customer.subscription.deleted  subscription ended (immediate cancel, or period end after a scheduled cancel)
 // A scheduled cancel needs no handling: access simply stops at the stored period end.
@@ -15,7 +16,8 @@
 import Stripe from 'stripe';
 import { getRedis } from './_lib/guard.js';
 import { USER_ID_RE, PASS_DAYS, grantUntil, extendPass, endNow, userIdForCustomer, recordServerEvent } from './_lib/entitlement.js';
-import { createCodeForSession } from './_lib/codes.js';
+import { createCodeForSession, display } from './_lib/codes.js';
+import { sendCodeEmail } from './_lib/codeEmail.js';
 
 // Stripe's signature is computed over the unparsed body, so Vercel's body parsing must be off.
 // Verify this works on your project in test mode (the Stripe CLI `stripe listen` + `stripe trigger` is enough).
@@ -44,7 +46,18 @@ async function onCodePurchase(session) {
   if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return; // not paid yet
   const plan = session.metadata && session.metadata.plan;
   if (!PASS_DAYS[plan]) throw new Error(`unknown pass plan "${plan}" on code session ${session.id}`); // 500: visible in Stripe's failed-webhook list
-  await createCodeForSession(session.id, plan);
+  const code = await createCodeForSession(session.id, plan); // the raw 8-character code; display() adds the hyphen the thanks page shows
+
+  // Email the code to the buyer. The thanks page also shows it, so a missing address or a permanent email failure is not fatal.
+  // A 100%-off promo checkout may collect no email: skip quietly (a throw here would make Stripe retry something that cannot succeed).
+  const to = session.customer_details && session.customer_details.email;
+  if (!to) {
+    console.warn('[stripe-webhook] code purchase with no email, not emailed:', session.id);
+    return;
+  }
+  // Awaited on purpose: a serverless function can be frozen once the response is sent, which would drop an un-awaited request.
+  // A thrown error (network, Resend 429/5xx) reaches the handler's catch below: 500, and Stripe retries. Minting above is idempotent.
+  await sendCodeEmail({ to, code: display(code), plan, sessionId: session.id });
 }
 
 async function onCheckoutCompleted(session) {
