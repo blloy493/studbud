@@ -12,12 +12,15 @@
 // A scheduled cancel needs no handling: access simply stops at the stored period end.
 // invoice.paid and customer.subscription.deleted only matter for installs that bought the old recurring monthly subscription (the new monthly plan is a one-time 30-day pass); passes are one-time payments.
 // Refunds and disputes are NOT handled: do those by hand for now.
+// Attribution: checkout.js puts src / utm_* in the session metadata. Each completed pass checkout is counted once per source in
+// stats:attr:<day> (see _lib/attribution.js), and a code purchase saves its src on the code record so a redemption can be tied back.
 
 import Stripe from 'stripe';
 import { getRedis } from './_lib/guard.js';
 import { USER_ID_RE, PASS_DAYS, grantUntil, extendPass, endNow, userIdForCustomer, recordServerEvent } from './_lib/entitlement.js';
 import { createCodeForSession, display } from './_lib/codes.js';
 import { sendCodeEmail } from './_lib/codeEmail.js';
+import { recordPurchase } from './_lib/attribution.js';
 
 // Stripe's signature is computed over the unparsed body, so Vercel's body parsing must be off.
 // Verify this works on your project in test mode (the Stripe CLI `stripe listen` + `stripe trigger` is enough).
@@ -46,18 +49,20 @@ async function onCodePurchase(session) {
   if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return; // not paid yet
   const plan = session.metadata && session.metadata.plan;
   if (!PASS_DAYS[plan]) throw new Error(`unknown pass plan "${plan}" on code session ${session.id}`); // 500: visible in Stripe's failed-webhook list
-  const code = await createCodeForSession(session.id, plan); // the raw 8-character code; display() adds the hyphen the thanks page shows
+  const code = await createCodeForSession(session.id, plan, session.metadata && session.metadata.src); // the raw 8-character code; display() adds the hyphen the thanks page shows
 
   // Email the code to the buyer. The thanks page also shows it, so a missing address or a permanent email failure is not fatal.
   // A 100%-off promo checkout may collect no email: skip quietly (a throw here would make Stripe retry something that cannot succeed).
   const to = session.customer_details && session.customer_details.email;
   if (!to) {
     console.warn('[stripe-webhook] code purchase with no email, not emailed:', session.id);
-    return;
+  } else {
+    // Awaited on purpose: a serverless function can be frozen once the response is sent, which would drop an un-awaited request.
+    // A thrown error (network, Resend 429/5xx) reaches the handler's catch below: 500, and Stripe retries. Minting above is idempotent.
+    await sendCodeEmail({ to, code: display(code), plan, sessionId: session.id });
   }
-  // Awaited on purpose: a serverless function can be frozen once the response is sent, which would drop an un-awaited request.
-  // A thrown error (network, Resend 429/5xx) reaches the handler's catch below: 500, and Stripe retries. Minting above is idempotent.
-  await sendCodeEmail({ to, code: display(code), plan, sessionId: session.id });
+  // Counted last, after anything that can throw, so a retry cannot count the purchase twice. Fails soft.
+  await recordPurchase(session);
 }
 
 async function onCheckoutCompleted(session) {
@@ -78,6 +83,7 @@ async function onCheckoutCompleted(session) {
     // $0 checkouts (promo and gift codes) are counted apart from purchases so the purchase funnel stays clean.
     // Stripe reports payment_status 'paid' for a fully discounted payment-mode session, so the total after discounts is what identifies it.
     await recordServerEvent(userId, session.amount_total === 0 ? `gift_redeemed_${plan}` : `purchase_completed_${plan}`);
+    await recordPurchase(session); // per-source counters (src is 'ext_wall' for purchases from the extension); fails soft
   } else if (session.mode === 'subscription') {
     const sub = await getStripe().subscriptions.retrieve(session.subscription);
     const end = periodEnd(sub);

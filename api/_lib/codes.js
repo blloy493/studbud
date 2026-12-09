@@ -15,7 +15,8 @@
 //   Malformed input is a 400; the per-install attempt cap and the IP caps are a 429.
 //
 // Redis layout:
-//   code:<CODE>        HASH    { plan, sid: Stripe session id, created: ms, by: userId (set once, at redemption), at: ms redeemed, void: 1 (set by hand) }
+//   code:<CODE>        HASH    { plan, sid: Stripe session id, created: ms, src: campaign source of the purchase (absent on older codes),
+//                                by: userId (set once, at redemption), at: ms redeemed, void: 1 (set by hand) }
 //   codesid:<sessionId> STRING  CODE (one code per checkout session; makes webhook retries harmless)
 //   stats:codes        HASH    { created_<plan>, redeemed_<plan> } counters for the readout
 // No email is stored: the parent's email stays in Stripe. To recover a lost code, find the payment in Stripe by email, copy the
@@ -31,6 +32,8 @@
 import { randomBytes } from 'node:crypto';
 import { guardRequest, guardCaps, getRedis, withinUserCap } from './guard.js';
 import { USER_ID_RE, PASS_DAYS, extendPass, paidUntil, recordServerEvent } from './entitlement.js';
+import { bumpAttr } from './attribution.js';
+import { coarseSource } from './attrtags.js';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // 23: no I, L, O
 const ALPHABET = LETTERS + '23456789'; // 31: no 0, 1
@@ -74,8 +77,9 @@ async function bump(r, field) {
 }
 
 // Called by the webhook. Idempotent per checkout session: the same session always returns the same code. Throws on Redis errors so
-// the webhook answers 500 and Stripe retries.
-export async function createCodeForSession(sessionId, plan) {
+// the webhook answers 500 and Stripe retries. src = the purchase's campaign source from the session metadata (optional): it is saved on
+// the code so the redemption can be counted under the channel that produced the purchase.
+export async function createCodeForSession(sessionId, plan, src) {
   if (!PASS_DAYS[plan]) throw new Error(`unknown pass plan: ${plan}`);
   const r = redisOrThrow();
   const existing = await r.get(sidKey(sessionId));
@@ -85,7 +89,7 @@ export async function createCodeForSession(sessionId, plan) {
     const code = newCode();
     const claimed = await r.hsetnx(codeKey(code), 'plan', plan); // 1 = this code was free
     if (!claimed) continue;
-    await r.hset(codeKey(code), { sid: sessionId, created: Date.now() });
+    await r.hset(codeKey(code), { sid: sessionId, created: Date.now(), ...(typeof src === 'string' && src ? { src } : {}) });
     const won = await r.set(sidKey(sessionId), code, { nx: true });
     if (won) {
       await bump(r, `created_${plan}`);
@@ -163,6 +167,7 @@ async function redeem(req, res) {
     }
     await r.hset(key, { at: Date.now() });
     await bump(r, `redeemed_${plan}`);
+    await bumpAttr('redeemed', rec.src ? coarseSource({ src: String(rec.src) }) : 'unknown'); // fails soft
     await recordServerEvent(userId, `code_redeemed_${plan}`);
     return res.status(200).json({ ok: true, plan, exp });
   } catch (err) {

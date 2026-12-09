@@ -9,6 +9,10 @@
 // Parent purchase (from the site, no install): { kind: 'code', plan, currency? }. No userId and no client_reference_id; the session
 //   metadata carries kind:'code', the webhook mints a code, and success_url is thanks.html?session_id=... which shows it.
 // Code actions (body { action: 'code' | 'redeem', ... }) are handed to _lib/codes.js before this route's own guard, like 'plan'.
+// Landing-page visit counts (body { action: 'visit', attr }) are handed to _lib/attribution.js the same way.
+// Attribution: a parent purchase may carry attr: { src, utm_source, utm_medium, utm_campaign, utm_content, utm_term } (cleaned in
+//   _lib/attrtags.js). It goes into the Checkout session metadata AND the PaymentIntent metadata (Stripe does not copy one to the other),
+//   so both the Checkout Session and the Payment show it in the Stripe dashboard. A student purchase from the extension is always src 'ext_wall'.
 //
 // Requires env vars: STRIPE_SECRET_KEY, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_SEMESTER, STRIPE_PRICE_YEARLY, SITE_URL (no trailing slash).
 // Pass lengths live in entitlement.js (PASS_DAYS). The plan name travels to the webhook in the session metadata.
@@ -21,6 +25,8 @@ import { USER_ID_RE } from './_lib/entitlement.js';
 import { currencyFor } from './_lib/pricing.js';
 import { handlePlan } from './_lib/plan.js';
 import { handleCode } from './_lib/codes.js';
+import { handleVisit, bumpAttr } from './_lib/attribution.js';
+import { cleanAttr, coarseSource } from './_lib/attrtags.js';
 
 let stripe;
 function getStripe() {
@@ -41,6 +47,7 @@ export default async function handler(req, res) {
   // Plan-status requests (action: 'plan') go to _lib/plan.js, before this route's own guard and its lower caps.
   if (req.body && req.body.action === 'plan') return handlePlan(req, res);
   if (req.body && (req.body.action === 'code' || req.body.action === 'redeem')) return handleCode(req, res);
+  if (req.body && req.body.action === 'visit') return handleVisit(req, res);
 
   // A parent buying a code from the site (no install id). Only this path accepts the site's origin.
   const forParent = Boolean(req.body) && req.body.kind === 'code';
@@ -63,6 +70,10 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Internal server error' });
   }
 
+  // Campaign tags: from the site for a parent purchase (re-cleaned here, never trusted); fixed for the extension's own wall.
+  const attr = forParent ? cleanAttr(req.body.attr) : { src: 'ext_wall' };
+  const metadata = forParent ? { plan, kind: 'code', ...attr } : { plan, ...attr }; // the webhook reads plan and kind; the rest is attribution
+
   try {
     const params = {
       mode: cfg.mode,
@@ -71,7 +82,8 @@ export default async function handler(req, res) {
       // Student purchase: client_reference_id maps the payment back to this install. Parent purchase: no install, so the
       // webhook mints a code instead (kind: 'code') and thanks.html shows it.
       ...(forParent ? {} : { client_reference_id: userId }),
-      metadata: forParent ? { plan, kind: 'code' } : { plan }, // the webhook reads the pass length from this
+      metadata, // the webhook reads the pass length from this
+      payment_intent_data: { metadata }, // all plans are one-time payments; this puts the same tags on the Payment itself
       allow_promotion_codes: true, // promo and gift codes are entered on the Stripe page
       success_url: forParent
         ? `${process.env.SITE_URL}/thanks.html?session_id={CHECKOUT_SESSION_ID}` // Stripe fills in the placeholder
@@ -79,6 +91,7 @@ export default async function handler(req, res) {
       cancel_url: `${process.env.SITE_URL}/cancelled.html`,
     };
     const session = await getStripe().checkout.sessions.create(params);
+    await bumpAttr('checkout_started', coarseSource(attr)); // fails soft: never blocks the checkout
     return res.status(200).json({ url: session.url });
   } catch (err) {
     console.error('[checkout] session create failed:', err);

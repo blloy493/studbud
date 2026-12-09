@@ -361,6 +361,40 @@
     var show = function () { v.parentNode.classList.add('ready'); };
     if (v.readyState >= 1) show(); else v.addEventListener('loadedmetadata', show);
   });
+  // Campaign tags: src and utm_* from the link are kept in this browser (localStorage, 30 days; a link with new tags replaces the old ones)
+  // and sent with checkout and a once-per-session visit count, so a purchase can be tied to the link that led here. No cookies, and
+  // nothing sent identifies the visitor. Storage failures just mean no tags.
+  var ATTR_KEYS = ['src', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function cleanTag(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  var attr = (function () {
+    var fresh = {}, any = false;
+    try {
+      var q = new URLSearchParams(location.search);
+      ATTR_KEYS.forEach(function (k) { var v = cleanTag(q.get(k)); if (v) { fresh[k] = v; any = true; } });
+    } catch (e) {}
+    try {
+      if (any) { fresh.t = Date.now(); localStorage.setItem('stepspark_attr', JSON.stringify(fresh)); return fresh; }
+      var saved = JSON.parse(localStorage.getItem('stepspark_attr') || 'null');
+      if (saved && saved.t && Date.now() - saved.t < 30 * 86400000) return saved;
+    } catch (e) {}
+    return any ? fresh : {};
+  })();
+  function attrForServer() {
+    var o = {};
+    ATTR_KEYS.forEach(function (k) { if (attr[k]) o[k] = attr[k]; });
+    return o;
+  }
+  try {
+    if (!sessionStorage.getItem('stepspark_visit')) {
+      sessionStorage.setItem('stepspark_visit', '1');
+      fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'visit', attr: attrForServer() }),
+        keepalive: true
+      }).catch(function () {});
+    }
+  } catch (e) {}
   var buyError = document.getElementById('buy-error');
   var buyButtons = document.querySelectorAll('button[data-plan]');
   buyButtons.forEach(function (btn) {
@@ -372,7 +406,7 @@
       fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'code', plan: btn.dataset.plan })
+        body: JSON.stringify({ kind: 'code', plan: btn.dataset.plan, attr: attrForServer() })
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (res) {
