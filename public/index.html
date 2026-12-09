@@ -44,6 +44,9 @@
   a { color: var(--maroon); }
   .box { background: #fff; border: 1px solid var(--stone); border-left: 5px solid var(--gold); border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 16px; }
   .box p:last-child { margin-bottom: 0; }
+  .offer code, .offer-inline code { font: 700 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--stone); padding: 2px 8px; border-radius: 4px; }
+  .offer-copy { margin-left: 8px; padding: 4px 12px; font: inherit; font-size: 15px; font-weight: 700; color: var(--maroon); background: #fff; border: 1px solid var(--maroon); border-radius: 6px; cursor: pointer; }
+  .offer-copy:focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
   .mobile-note { display: none; margin-top: 20px; }
   @media (hover: none) and (pointer: coarse) { .mobile-note { display: block; } }
 
@@ -124,6 +127,13 @@
     <p><a href="mailto:" id="email-link">Email me this page</a></p>
   </div>
 
+  <!-- Founding student offer. Hidden until /api/checkout (action 'plan', offerOnly) reports offer.live, so it disappears when the Stripe code is used up. -->
+  <div class="box offer" id="offer" hidden>
+    <p><strong>Founding student offer: <span data-offer="percent"></span>% off any pass</strong> for the first <span data-offer="limit"></span> students.</p>
+    <p>Discount code <code data-offer="code"></code><button type="button" class="offer-copy" id="offer-copy">Copy code</button></p>
+    <p class="note">Enter it on Stripe's checkout page after you choose a <a href="#passes">pass</a>. It is separate from the pass code your student enters in StepSpark.</p>
+  </div>
+
   <ul class="facts">
     <li><strong>Never writes the answers</strong>It explains what each question is asking. Your student still does the work.</li>
     <li><strong>No student account</strong>No name or email needed from your student. Free to try.</li>
@@ -201,7 +211,8 @@
     <!-- Prices and pass lengths must match Stripe (USD amounts) and PASS_DAYS in api/_lib/entitlement.js. Other sections avoid quoting prices so only this block needs editing. -->
     <h2>StepSpark Pro passes</h2>
     <p>After your 3 free breakdowns, a pass gives you unlimited assignment breakdowns, step help and avatar chat for the length of the pass. Passes are one-time payments. They do not renew automatically.</p>
-    <p><strong>Buying for your student?</strong> Choose a pass below and pay on Stripe's secure page. You'll get a code to give your student. They enter it in StepSpark, and the pass starts then, not at purchase. Students can also buy a pass themselves from inside the extension.</p>
+    <p><strong>Buying for your student?</strong> Choose a pass below and pay on Stripe's secure page. You'll get a code on the next page and by email, to give your student. They enter it in StepSpark, and the pass starts then, not at purchase. Students can also buy a pass themselves from inside the extension.</p>
+    <p class="offer-inline" id="offer-inline" hidden><strong>Founding student offer:</strong> enter discount code <code data-offer="code"></code> on the checkout page for <span data-offer="percent"></span>% off any pass. First <span data-offer="limit"></span> students only.</p>
     <div class="passes">
       <div class="pass">
         <h3>Monthly pass</h3>
@@ -223,7 +234,7 @@
       </div>
     </div>
     <p id="buy-error" class="buy-error" role="alert" hidden></p>
-    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. Students can buy a pass from inside the extension, and parents can buy one on this page. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
+    <p class="note">Prices above are in US dollars. Canadian customers see the Canadian price at checkout. Payment is handled by Stripe. StepSpark never sees your card number. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
     <p class="note"><strong>Fair use.</strong> To keep StepSpark running for everyone, it sets generous daily limits per user. Normal study use should stay well within them. If you reach a limit, try again the next day or email us.</p>
   </section>
 
@@ -310,7 +321,7 @@
     <details>
       <summary>Can I buy a pass for my student?</summary>
       <div class="answer">
-        <p>Yes. Choose a pass in the <a href="#passes">passes section</a> and pay on Stripe's secure page. You'll get a code to give your student. They add StepSpark to Chrome, choose "Have a code from a parent?" and enter it. The pass starts when they enter the code.</p>
+        <p>Yes. Choose a pass in the <a href="#passes">passes section</a> and pay on Stripe's secure page. You'll get a code on the next page and by email, to give your student. They add StepSpark to Chrome, choose "Have a code from a parent?" and enter it. The pass starts when they enter the code.</p>
       </div>
     </details>
 
@@ -330,7 +341,7 @@
 
   <section id="refunds">
     <h2>Refund policy</h2>
-    <p>You can get a full refund within 14 days of when your pass starts. A pass starts when you pay or, for a pass a parent or guardian bought for a student, when the student enters the code. If the code has not been entered, you can get a full refund within 180 days of purchase.</p>
+    <p>You can get a full refund within 14 days of when your pass starts. A pass starts when you pay or, for a pass a parent or guardian bought for a student, when the student enters the code. If the code has not been entered, you can get a full refund within 180 days of purchase. If you used a discount code, the refund is for the amount you paid.</p>
     <p>Email <a href="mailto:support@stepspark.io">support@stepspark.io</a> from the address you used at checkout and tell us which pass you bought. We reply within about 2 business days. A refund ends your access to that pass, and a refunded code stops working.</p>
   </section>
 
@@ -381,6 +392,31 @@
     if (!e.persisted) return;
     buyButtons.forEach(function (b) { b.disabled = false; b.textContent = b.dataset.label; });
   });
+  // Founding student offer: shown only while the server reports it as live (fails closed: any error leaves it hidden).
+  (function () {
+    var box = document.getElementById('offer');
+    var inline = document.getElementById('offer-inline');
+    var copyBtn = document.getElementById('offer-copy');
+    if (!box) return;
+    fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'plan', offerOnly: true })
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var o = d && d.offer;
+        if (!o || o.live !== true || !o.code || !o.percent || !o.limit) return;
+        document.querySelectorAll('[data-offer]').forEach(function (el) { el.textContent = o[el.dataset.offer]; });
+        box.hidden = false;
+        inline.hidden = false;
+        copyBtn.addEventListener('click', function () {
+          var done = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy code'; }, 2000); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.code).then(done, function () {});
+        });
+      })
+      .catch(function () {});
+  })();
   var m = document.getElementById('email-link');
   if (m) m.href = 'mailto:?subject=' + encodeURIComponent('Install StepSpark on your computer') +
     '&body=' + encodeURIComponent('Open this page on your computer to install StepSpark: ' + location.href.split('#')[0]);
