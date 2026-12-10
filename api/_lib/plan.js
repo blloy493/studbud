@@ -33,10 +33,12 @@ import { getOffer } from './offer.js';
 
 export async function handlePlan(req, res) {
   // Called on every widget open and a few times after checkout, so the caps are higher than checkout's.
-  if (!(await guard(req, res, { name: 'plan', ipDailyCap: 2000, globalDailyCap: 20000 }))) return;
+  // The offer-only request comes from the website (landing page), so it is the one case that allows the site's origin, with its own caps.
+  const offerOnly = Boolean(req.body) && req.body.offerOnly === true;
+  if (!(await guard(req, res, { name: offerOnly ? 'offer' : 'plan', allowSite: offerOnly, ipDailyCap: offerOnly ? 600 : 2000, globalDailyCap: 20000 }))) return;
 
-  const { userId, wantPrices, offerOnly } = req.body || {};
-  if (offerOnly === true) {
+  const { userId, wantPrices } = req.body || {};
+  if (offerOnly) {
     return res.status(200).json({ offer: await getOffer() }); // getOffer never throws; it reports { live: false } on failure
   }
   if (typeof userId !== 'string' || !USER_ID_RE.test(userId)) {
