@@ -71,6 +71,14 @@ const SHARE_EVENTS = ['share_copied_menu', 'share_copied_done'];
 // (code_redeemed_<plan>, code_invalid, code_used in events:u:<userId>, and stats:codes for purchases), so they are not listed here.
 const PARENT_EVENTS = ['parent_link_copied', 'code_field_opened'];
 
+// Landing-page demo (index.html). The anonId is 'demo-<uuid>', so demo users are easy to filter from extension users.
+// demo_limit_reached is NOT listed: breakdown.js counts it server-side (the student asked for a second plan after the one-plan limit).
+// demo_started also carries `src` (traffic source, stored once per demo user). Counts only, no assignment text.
+const DEMO_EVENTS = [
+  'demo_started', 'demo_intake_submitted', 'demo_plan_created', 'demo_step_completed',
+  'demo_plan_completed', 'demo_cta_install', 'demo_cta_buy',
+];
+
 const EVENTS = new Set([
   'plan_created', 'steps_added', 'step_completed', 'plan_completed', 'finish_yes', 'finish_no',
   'limit_hit', 'upgrade_click', 'price_3', 'price_5', 'price_8', 'price_none',
@@ -82,6 +90,7 @@ const EVENTS = new Set([
   ...BILLING_EVENTS,
   ...SHARE_EVENTS,
   ...PARENT_EVENTS,
+  ...DEMO_EVENTS,
 ]);
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -98,9 +107,10 @@ function getRedis() {
 }
 
 export default async function handler(req, res) {
-  if (!(await guard(req, res, { name: 'events', ipDailyCap: 5000, globalDailyCap: 20000 }))) return;
+  // allowSite: the landing-page demo sends demo_* events from the site origin. Extension requests are unaffected.
+  if (!(await guard(req, res, { name: 'events', ipDailyCap: 5000, globalDailyCap: 20000, allowSite: true }))) return;
 
-  const { anonId, name, elapsedSec, steps } = req.body || {};
+  const { anonId, name, elapsedSec, steps, src } = req.body || {};
   if (typeof anonId !== 'string' || !ID_RE.test(anonId)) {
     return res.status(400).json({ error: 'Invalid anonId' });
   }
@@ -114,6 +124,10 @@ export default async function handler(req, res) {
     const p = getRedis().pipeline();
     p.hincrby(key, name, 1);
     p.hset(key, { [`d:${day}`]: 1 }); // idempotent per-day flag -> active days = count of d:* fields
+    // Traffic source of a demo user (utm_source or similar), set once. Lowercased, 1-32 chars of a-z 0-9 _ -.
+    if (name === 'demo_started' && typeof src === 'string' && /^[a-z0-9_-]{1,32}$/i.test(src)) {
+      p.hsetnx(key, 'src', src.toLowerCase());
+    }
     // Plan size (optional; sent by 0.1.1+): steps at creation, plus steps_added when a worksheet question is
     // expanded into micro-steps. Older clients omit it, which is fine.
     // steps_total / plan_created = average steps per plan.
