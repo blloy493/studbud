@@ -26,13 +26,17 @@ export async function getOffer() {
     if (!r.ok) throw new Error('Stripe responded ' + r.status);
     const pc = ((await r.json()).data || [])[0];
     const max = pc ? pc.max_redemptions : null;
-    const live =
-      Boolean(pc) &&
-      pc.active === true &&
-      Number.isInteger(max) && max > 0 &&           // no cap set in Stripe = do not advertise "limited to N"
-      pc.times_redeemed < max &&
-      (!pc.expires_at || pc.expires_at * 1000 > now) &&
-      !(pc.coupon && pc.coupon.valid === false);
+    const mode = /^(sk|rk)_live_/.test(key) ? 'live' : 'test';
+    // Why the offer is not live, written to the function log (never sent to the browser). Empty = live.
+    const why = !pc ? `no promotion code "${CODE}" found in Stripe ${mode} mode (is it created in this mode, and is the customer-facing code exactly ${CODE}?)`
+      : pc.active !== true ? 'the promotion code is inactive'
+      : !(Number.isInteger(max) && max > 0) ? 'the promotion code has no max_redemptions set' // no cap = do not advertise "limited to N"
+      : pc.times_redeemed >= max ? `all ${max} redemptions are used`
+      : pc.expires_at && pc.expires_at * 1000 <= now ? 'the promotion code has expired'
+      : pc.coupon && pc.coupon.valid === false ? 'the underlying coupon is not valid'
+      : '';
+    const live = why === '';
+    if (!live) console.warn('[offer] not live:', why);
     const value = live ? { live: true, code: CODE, percent: PERCENT, limit: max } : { live: false };
     cache = { at: now, value };
     return value;
