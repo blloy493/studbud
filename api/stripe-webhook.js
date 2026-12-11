@@ -12,6 +12,8 @@
 // A scheduled cancel needs no handling: access simply stops at the stored period end.
 // invoice.paid and customer.subscription.deleted only matter for installs that bought the old recurring monthly subscription (the new monthly plan is a one-time 30-day pass); passes are one-time payments.
 // Refunds and disputes are NOT handled: do those by hand for now.
+// Demo attribution: a parent purchase made after using the landing-page demo carries metadata.demo ('demo-<uuid>'); it is counted in
+// events:u:<demoId> as demo_purchase_<plan> (or demo_gift_<plan> for a $0 checkout).
 // Attribution: checkout.js puts src / utm_* in the session metadata. Each completed pass checkout is counted once per source in
 // stats:attr:<day> (see _lib/attribution.js), and a code purchase saves its src on the code record so a redemption can be tied back.
 
@@ -21,6 +23,8 @@ import { USER_ID_RE, PASS_DAYS, grantUntil, extendPass, endNow, userIdForCustome
 import { createCodeForSession, display } from './_lib/codes.js';
 import { sendCodeEmail } from './_lib/codeEmail.js';
 import { recordPurchase } from './_lib/attribution.js';
+
+const DEMO_ID_RE = /^demo-[A-Za-z0-9_-]{8,59}$/; // same check as checkout.js: metadata is re-validated before it is used as a Redis key
 
 // Stripe's signature is computed over the unparsed body, so Vercel's body parsing must be off.
 // Verify this works on your project in test mode (the Stripe CLI `stripe listen` + `stripe trigger` is enough).
@@ -62,6 +66,10 @@ async function onCodePurchase(session) {
     await sendCodeEmail({ to, code: display(code), plan, sessionId: session.id });
   }
   // Counted last, after anything that can throw, so a retry cannot count the purchase twice. Fails soft.
+  const demoId = session.metadata && session.metadata.demo;
+  if (typeof demoId === 'string' && DEMO_ID_RE.test(demoId)) {
+    await recordServerEvent(demoId, session.amount_total === 0 ? `demo_gift_${plan}` : `demo_purchase_${plan}`);
+  }
   await recordPurchase(session);
 }
 

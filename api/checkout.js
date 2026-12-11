@@ -14,6 +14,10 @@
 //   _lib/attrtags.js). It goes into the Checkout session metadata AND the PaymentIntent metadata (Stripe does not copy one to the other),
 //   so both the Checkout Session and the Payment show it in the Stripe dashboard. A student purchase from the extension is always src 'ext_wall'.
 //
+// Demo attribution: a parent purchase may carry demoId ('demo-<uuid>', the landing-page demo's anonymous ID). It goes into the session
+//   and Payment metadata as `demo` so the webhook can count the purchase against that demo user (events:u:<demoId>). An ID that does
+//   not match DEMO_ID_RE is dropped silently: it never blocks a purchase.
+//
 // Requires env vars: STRIPE_SECRET_KEY, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_SEMESTER, STRIPE_PRICE_YEARLY, SITE_URL (no trailing slash).
 // Pass lengths live in entitlement.js (PASS_DAYS). The plan name travels to the webhook in the session metadata.
 // SITE_URL must serve /thanks.html and /cancelled.html (plain static pages are enough).
@@ -27,6 +31,8 @@ import { handlePlan } from './_lib/plan.js';
 import { handleCode } from './_lib/codes.js';
 import { handleVisit, bumpAttr } from './_lib/attribution.js';
 import { cleanAttr, coarseSource } from './_lib/attrtags.js';
+
+const DEMO_ID_RE = /^demo-[A-Za-z0-9_-]{8,59}$/; // same shape breakdown.js and events.js accept for demo IDs (64 chars max)
 
 let stripe;
 function getStripe() {
@@ -72,7 +78,8 @@ export default async function handler(req, res) {
 
   // Campaign tags: from the site for a parent purchase (re-cleaned here, never trusted); fixed for the extension's own wall.
   const attr = forParent ? cleanAttr(req.body.attr) : { src: 'ext_wall' };
-  const metadata = forParent ? { plan, kind: 'code', ...attr } : { plan, ...attr }; // the webhook reads plan and kind; the rest is attribution
+  const demoId = forParent && typeof req.body.demoId === 'string' && DEMO_ID_RE.test(req.body.demoId) ? req.body.demoId : '';
+  const metadata = forParent ? { plan, kind: 'code', ...attr, ...(demoId ? { demo: demoId } : {}) } : { plan, ...attr }; // the webhook reads plan, kind and demo; the rest is attribution
 
   try {
     const params = {

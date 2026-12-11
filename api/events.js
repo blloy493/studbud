@@ -110,7 +110,7 @@ export default async function handler(req, res) {
   // allowSite: the landing-page demo sends demo_* events from the site origin. Extension requests are unaffected.
   if (!(await guard(req, res, { name: 'events', ipDailyCap: 5000, globalDailyCap: 20000, allowSite: true }))) return;
 
-  const { anonId, name, elapsedSec, steps, src } = req.body || {};
+  const { anonId, name, elapsedSec, steps, src, variant } = req.body || {};
   if (typeof anonId !== 'string' || !ID_RE.test(anonId)) {
     return res.status(400).json({ error: 'Invalid anonId' });
   }
@@ -122,7 +122,8 @@ export default async function handler(req, res) {
     const day = new Date().toISOString().slice(0, 10);
     const key = `events:u:${anonId}`;
     const p = getRedis().pipeline();
-    p.hincrby(key, name, 1);
+    // Sample-assignment runs of the demo are counted under <name>_sample so they do not mix with runs on the student's own assignment.
+    p.hincrby(key, variant === 'sample' && name.startsWith('demo_') ? `${name}_sample` : name, 1);
     p.hset(key, { [`d:${day}`]: 1 }); // idempotent per-day flag -> active days = count of d:* fields
     // Traffic source of a demo user (utm_source or similar), set once. Lowercased, 1-32 chars of a-z 0-9 _ -.
     if (name === 'demo_started' && typeof src === 'string' && /^[a-z0-9_-]{1,32}$/i.test(src)) {
