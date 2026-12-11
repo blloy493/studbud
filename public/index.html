@@ -1,14 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KWMGBX9N"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-  </script>
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StepSpark: help your student get started on homework, one clear step at a time</title>
@@ -102,7 +94,7 @@
   footer { margin-top: 48px; padding: 28px 0 40px; border-top: 1px solid var(--stone); color: var(--muted); font-size: 15px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
 
-  .try { background: #fff; border: 1px solid var(--stone); border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .try { background: #fff; border: 3px solid var(--maroon); border-radius: 10px; padding: 20px; margin: 16px 0; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
   .try h3 { margin: 0 0 10px; font: 700 21px/1.3 Georgia, "Times New Roman", serif; color: var(--maroon); }
   .try textarea, .try input[type=text] { width: 100%; font: inherit; font-size: 16px; color: var(--ink); border: 1px solid #b9b2b4; border-radius: 8px; padding: 10px 12px; background: #fff; }
   .try textarea { resize: vertical; margin-bottom: 12px; }
@@ -112,6 +104,12 @@
   .try-primary:hover { background: #e3c378; }
   .try-link { display: inline-block; background: none; border: 0; padding: 8px 0; margin-right: 16px; color: var(--maroon); text-decoration: underline; font-size: 16px; }
   .try .cta { margin: 6px 16px 6px 0; }
+  .try-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+  .try-chrome { display: inline-block; padding: 10px 18px; border: 2px solid var(--maroon); border-radius: 8px; background: #fff; color: var(--maroon); font-weight: 700; text-decoration: none; }
+  .try-chrome:hover { background: var(--paper); }
+  .try-assign { border: 1px solid var(--stone); border-radius: 8px; background: var(--paper); margin-bottom: 16px; }
+  .try-assign summary { padding: 10px 12px; cursor: pointer; font-weight: 600; font-size: 15px; }
+  .try-assign-body { white-space: pre-wrap; padding: 0 12px 12px; font-size: 14px; line-height: 1.5; max-height: 200px; overflow: auto; }
   .try-or { margin: 14px 0 0; color: var(--muted); font-size: 15px; }
   .try-meta { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
   .try-group { margin: 0 0 4px; font-size: 14px; color: var(--muted); }

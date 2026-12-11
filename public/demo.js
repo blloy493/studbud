@@ -6,7 +6,17 @@
   var KEY = 'stepspark_demo_v1';
   var INSTALL = (document.getElementById('store-link') || {}).href || '#install';
   var MIN = 40, MAX = 6000;
-  var busy = '', err = '', pending = false, draft = '';
+  var busy = '', err = '', pending = false, draft = '', assignOpen = true;
+  // The sample assignment as the parent sees it. KEEP IN SYNC with SAMPLE_BRIEF in api/breakdown.js (that one is what the model reads).
+  var SAMPLE_TEXT = [
+    'Grade 10 Math: Graphing Quadratic Functions (homework)', '',
+    'Graph each parabola on its own set of axes (x and y from −5 to 5). For each one, label the vertex and draw the line of symmetry.', '',
+    'Part A: Vertex form',
+    '1) y = x² − 3', '2) y = (x − 2)² + 1', '3) y = −(x + 3)² + 4', '4) y = 3(x − 1)² − 2', '',
+    'Part B: Standard form. Rewrite each equation in vertex form first by completing the square, then graph it.',
+    '5) y = x² + 6x + 5', '6) y = −x² + 2x + 3', '7) y = 2x² − 8x + 5', '8) y = −2x² − 4x + 1', '',
+    'Show your work for Part B. Due Friday.'
+  ].join('\n');
 
   function newId() {
     var u = window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
@@ -31,7 +41,7 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(label, cls, fn) { var b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function link(label, href, cls, fn) { var a = el('a', cls, label); a.href = href; if (fn) a.addEventListener('click', fn); return a; }
+  function link(label, href, cls, fn, newTab) { var a = el('a', cls, label); a.href = href; if (newTab) { a.target = '_blank'; a.rel = 'noopener'; } if (fn) a.addEventListener('click', fn); return a; }
   function show(nodes) {
     root.textContent = '';
     nodes.forEach(function (n) { if (n) root.appendChild(n); });
@@ -39,7 +49,16 @@
     pending = false;
   }
   function errNode() { return err ? Object.assign(el('p', 'try-err', err), { role: 'alert' }) : null; }
-  function installBtn() { return link('Add StepSpark to Chrome', INSTALL, 'cta', function () { track('demo_cta_install', lastSample()); }); }
+  function installBtn(label, cls) { return link(label || 'Add StepSpark to Chrome', INSTALL, cls || 'cta', function () { track('demo_cta_install', lastSample()); }, true); }
+  // The assignment the student was given, so a parent can compare it with the steps. Open at first, then it stays as the parent left it.
+  function assignNode(p) {
+    var text = p.sample ? SAMPLE_TEXT : p.brief; if (!text) return null;
+    var d = el('details', 'try-assign'); d.open = assignOpen;
+    d.appendChild(el('summary', null, p.sample ? 'The assignment (sample)' : 'The assignment'));
+    d.appendChild(el('div', 'try-assign-body', text));
+    d.addEventListener('toggle', function () { assignOpen = d.open; });
+    return d;
+  }
   function lastSample() { return !!(s.plan && s.plan.sample); }
 
   // ---------- views ----------
@@ -64,7 +83,7 @@
       if (!s.started) { s.started = 1; save(); track('demo_started'); }
       track('demo_intake_submitted', true); err = ''; start('', true);
     });
-    show([el('h3', null, 'Paste an assignment'), ta, errNode(), el('div', 'try-row', null), go, el('p', 'try-or', 'No assignment handy?'), sample]);
+    show([el('h3', null, 'Paste an assignment'), ta, errNode(), go, el('p', 'try-or', 'No assignment handy?'), sample]);
   }
 
   function limitView() {
@@ -107,18 +126,21 @@
     var p = s.plan, st = p.steps[p.i];
     if (st.kind === 'question') { return expand(); }
     var n = p.steps.length, nodes = [];
+    nodes.push(assignNode(p));
     var bar = el('div', 'try-bar'); var fill = el('span'); fill.style.width = Math.round(100 * p.i / n) + '%'; bar.appendChild(fill);
     nodes.push(el('p', 'try-meta', 'Step ' + (p.i + 1) + ' of ' + n + (p.title ? ' · ' + p.title : '')), bar);
     if (st.group) nodes.push(el('p', 'try-group', st.group));
     nodes.push(el('h3', null, st.title));
     if (st.detail) nodes.push(el('p', null, st.detail));
     if (st.kind === 'copy' && st.copy) nodes.push(el('div', 'try-copy', st.copy));
-    nodes.push(errNode(), btn(p.i === n - 1 ? 'Finish' : 'Done, next step', 'try-primary', function () {
+    var next = btn(p.i === n - 1 ? 'Finish' : 'Done, next step', 'try-primary', function () {
       track('demo_step_completed', p.sample);
       p.i += 1;
       if (p.i >= p.steps.length) { p.done = true; track('demo_plan_completed', p.sample); }
       save(); pending = true; view();
-    }));
+    });
+    var row = el('div', 'try-row'); row.appendChild(next); row.appendChild(installBtn('Add to Chrome', 'try-chrome'));
+    nodes.push(errNode(), row);
     show(nodes);
   }
 
@@ -147,7 +169,7 @@
         s.plan = { sample: sample, brief: sample ? '' : brief, title: String(j.title || ''), i: 0, done: false,
           steps: j.steps.map(function (x) { return { kind: x.kind || 'do', title: String(x.title || ''), detail: String(x.detail || ''), copy: x.kind === 'copy' ? String(x.text || '') : '', ask: x.ask || '' }; }) };
         if (!sample) s.used = true;
-        save(); track('demo_plan_created', sample); return view();
+        assignOpen = true; save(); track('demo_plan_created', sample); return view();
       }
       err = (r.j && r.j.error) || 'Something went wrong. Try again.';
       s.clar = prevClar; view();
