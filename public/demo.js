@@ -133,13 +133,13 @@
     nodes.push(el('h3', null, st.title));
     if (st.detail) nodes.push(el('p', null, st.detail));
     if (st.kind === 'copy' && st.copy) nodes.push(el('div', 'try-copy', st.copy));
-    var next = btn(p.i === n - 1 ? 'Finish' : 'Done, next step', 'try-primary', function () {
+    var next = btn(p.i === n - 1 ? 'Finish' : 'Done, next step', 'try-next', function () {
       track('demo_step_completed', p.sample);
       p.i += 1;
       if (p.i >= p.steps.length) { p.done = true; track('demo_plan_completed', p.sample); }
       save(); pending = true; view();
     });
-    var row = el('div', 'try-row'); row.appendChild(next); row.appendChild(installBtn('Add to Chrome', 'try-chrome'));
+    var row = el('div', 'try-row'); row.appendChild(next); row.appendChild(installBtn('Add to Chrome', 'cta'));
     nodes.push(errNode(), row);
     show(nodes);
   }
