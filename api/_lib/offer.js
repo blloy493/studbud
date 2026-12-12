@@ -1,7 +1,11 @@
 // api/_lib/offer.js
 // Status of the "founding student" discount. Not a route (the api/ folder is at the 12-function limit); plan.js calls getOffer().
 // The Stripe promotion code is the single source of truth for the limit: create it with max_redemptions (currently 20).
-// Returns { live: true, code, percent, limit } while the offer can still be used, otherwise { live: false }.
+// Returns { live: true, code, percent, limit, remaining } while the offer can still be used, otherwise { live: false }.
+// remaining = max_redemptions - times_redeemed. Stripe counts a redemption when a checkout completes, not when it starts, so people
+// who are mid-checkout are not yet counted. The count can lag by up to TTL_MS.
+// getOfferPromoId() returns the Stripe promotion code ID (promo_...) while the offer is live, for checkout.js to auto-apply. It is
+// internal: the ID is never part of the object sent to the browser.
 // Fails closed: if Stripe cannot be read, or the promotion code has no redemption cap, the offer is reported as not live,
 // so the site and the extension never advertise a limit that is not being enforced.
 //
@@ -12,11 +16,19 @@ const PERCENT = 50; // display only. Keep equal to the percent_off on the Stripe
 const KEY_ENV = 'STRIPE_SECRET_KEY';
 const TTL_MS = 60 * 1000; // per-instance cache; the count can lag by up to a minute
 
-let cache = { at: 0, value: null };
+let cache = { at: 0, value: null, promoId: '' };
 
 export async function getOffer() {
+  return (await load()).value;
+}
+
+export async function getOfferPromoId() {
+  return (await load()).promoId;
+}
+
+async function load() {
   const now = Date.now();
-  if (cache.value && now - cache.at < TTL_MS) return cache.value;
+  if (cache.value && now - cache.at < TTL_MS) return cache;
   try {
     const key = process.env[KEY_ENV];
     if (!key) throw new Error(KEY_ENV + ' is not set');
@@ -37,11 +49,11 @@ export async function getOffer() {
       : '';
     const live = why === '';
     if (!live) console.warn('[offer] not live:', why);
-    const value = live ? { live: true, code: CODE, percent: PERCENT, limit: max } : { live: false };
-    cache = { at: now, value };
-    return value;
+    const value = live ? { live: true, code: CODE, percent: PERCENT, limit: max, remaining: max - pc.times_redeemed } : { live: false };
+    cache = { at: now, value, promoId: live ? pc.id : '' };
+    return cache;
   } catch (err) {
     console.error('[offer] lookup failed:', err);
-    return { live: false };
+    return { value: { live: false }, promoId: '' }; // not cached: the next request tries again
   }
 }

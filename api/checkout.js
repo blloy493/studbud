@@ -28,6 +28,7 @@ import { guard } from './_lib/guard.js';
 import { USER_ID_RE } from './_lib/entitlement.js';
 import { currencyFor } from './_lib/pricing.js';
 import { handlePlan } from './_lib/plan.js';
+import { getOfferPromoId } from './_lib/offer.js';
 import { handleCode } from './_lib/codes.js';
 import { handleVisit, bumpAttr } from './_lib/attribution.js';
 import { cleanAttr, coarseSource } from './_lib/attrtags.js';
@@ -82,6 +83,9 @@ export default async function handler(req, res) {
   const metadata = forParent ? { plan, kind: 'code', ...attr, ...(demoId ? { demo: demoId } : {}) } : { plan, ...attr }; // the webhook reads plan, kind and demo; the rest is attribution
 
   try {
+    // Founding-student discount: applied automatically while the offer is live ('' otherwise; never throws). Stripe does not allow
+    // `discounts` together with allow_promotion_codes, so while it is applied other codes cannot be typed on the Stripe page.
+    const promoId = await getOfferPromoId();
     const params = {
       mode: cfg.mode,
       line_items: [{ price, quantity: 1 }],
@@ -91,13 +95,22 @@ export default async function handler(req, res) {
       ...(forParent ? {} : { client_reference_id: userId }),
       metadata, // the webhook reads the pass length from this
       payment_intent_data: { metadata }, // all plans are one-time payments; this puts the same tags on the Payment itself
-      allow_promotion_codes: true, // promo and gift codes are entered on the Stripe page
+      ...(promoId ? { discounts: [{ promotion_code: promoId }] } : { allow_promotion_codes: true }), // no live offer: promo and gift codes are entered on the Stripe page
       success_url: forParent
         ? `${process.env.SITE_URL}/thanks.html?session_id={CHECKOUT_SESSION_ID}` // Stripe fills in the placeholder
         : `${process.env.SITE_URL}/thanks.html`,
       cancel_url: `${process.env.SITE_URL}/cancelled.html`,
     };
-    const session = await getStripe().checkout.sessions.create(params);
+    let session;
+    try {
+      session = await getStripe().checkout.sessions.create(params);
+    } catch (err) {
+      if (!promoId) throw err;
+      // The founding code can run out between the lookup and now. Never block a purchase over it: retry at full price with manual codes allowed.
+      console.warn('[checkout] founding discount rejected, retrying without it:', err.message);
+      const { discounts, ...rest } = params;
+      session = await getStripe().checkout.sessions.create({ ...rest, allow_promotion_codes: true });
+    }
     await bumpAttr('checkout_started', coarseSource(attr)); // fails soft: never blocks the checkout
     return res.status(200).json({ url: session.url });
   } catch (err) {

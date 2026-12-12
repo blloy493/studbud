@@ -45,8 +45,8 @@
   .box { background: #fff; border: 1px solid var(--stone); border-left: 5px solid var(--gold); border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 16px; }
   .box p:last-child { margin-bottom: 0; }
   .offer code, .offer-inline code { font: 700 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--stone); padding: 2px 8px; border-radius: 4px; }
-  .offer-copy { margin-left: 8px; padding: 4px 12px; font: inherit; font-size: 15px; font-weight: 700; color: var(--maroon); background: #fff; border: 1px solid var(--maroon); border-radius: 6px; cursor: pointer; }
-  .offer-copy:focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
+  .offer-left { color: var(--maroon); font-weight: 700; }
+  .offer-left-pass { margin: 16px 0; text-align: center; }
   .mobile-note { display: none; margin-top: 20px; }
   @media (hover: none) and (pointer: coarse) { .mobile-note { display: block; } }
 
@@ -168,8 +168,8 @@
   <!-- Founding student offer. Hidden until /api/checkout (action 'plan', offerOnly) reports offer.live, so it disappears when the Stripe code is used up. -->
   <div class="box offer" id="offer" hidden>
     <p><strong>Founding student offer: <span data-offer="percent"></span>% off any pass</strong> for the first <span data-offer="limit"></span> students.</p>
-    <p>Discount code <code data-offer="code"></code><button type="button" class="offer-copy" id="offer-copy">Copy code</button></p>
-    <p class="note">Enter it on Stripe's checkout page after you choose a <a href="#passes">pass</a>. It is separate from the pass code your student enters in StepSpark.</p>
+    <p class="offer-left" hidden><span data-offer="remaining"></span> of <span data-offer="limit"></span> spots left</p>
+    <p class="note">The discount is applied automatically at checkout when you choose a <a href="#passes">pass</a>. It is separate from the pass code your student enters in StepSpark.</p>
   </div>
 
   <ul class="facts">
@@ -257,7 +257,7 @@
     <h2>StepSpark Pro passes</h2>
     <p>After your 3 free breakdowns, a pass gives you unlimited assignment breakdowns, step help and avatar chat for the length of the pass. Passes are one-time payments. They do not renew automatically.</p>
     <p><strong>Buying for your student?</strong> Choose a pass below and pay on Stripe's secure page. You'll get a code on the next page and by email, to give your student. They enter it in StepSpark, and the pass starts then, not at purchase. Students can also buy a pass themselves from inside the extension.</p>
-    <p class="offer-inline" id="offer-inline" hidden><strong>Founding student offer:</strong> enter discount code <code data-offer="code"></code> on the checkout page for <span data-offer="percent"></span>% off any pass. First <span data-offer="limit"></span> students only.</p>
+    <p class="offer-inline" id="offer-inline" hidden><strong>Founding student offer:</strong> <span data-offer="percent"></span>% off any pass, applied automatically at checkout. First <span data-offer="limit"></span> students only.</p>
     <div class="passes">
       <div class="pass">
         <h3>Monthly pass</h3>
@@ -279,7 +279,8 @@
       </div>
     </div>
     <p id="buy-error" class="buy-error" role="alert" hidden></p>
-    <p class="box guarantee">If your student tries StepSpark on real homework and it doesn’t help them get started, email me at <a href="mailto:brody@stepspark.io">brody@stepspark.io</a> within 14 days from when the plan was activated for a full refund—no forms, no hassle.</p>
+    <p class="offer-left offer-left-pass" hidden><span data-offer="remaining"></span> of <span data-offer="limit"></span> founding student spots left at <span data-offer="percent"></span>% off</p>
+    <p class="box guarantee">If your student tries StepSpark on real homework and it doesn’t help them get started, email <a href="mailto:brody@stepspark.io">brody@stepspark.io</a> within 14 days for a full refund—no forms, no hassle.</p>
     <p class="note">Payment is handled by Stripe. StepSpark never sees your card number. A student who has not reached the age of majority where they live needs a parent or guardian's permission to buy a pass.</p>
     <p class="note"><strong>Fair use.</strong> To keep StepSpark running for everyone, it sets generous daily limits per user. Normal study use should stay well within them. If you reach a limit, try again the next day or email us.</p>
   </section>
@@ -480,7 +481,6 @@
   (function () {
     var box = document.getElementById('offer');
     var inline = document.getElementById('offer-inline');
-    var copyBtn = document.getElementById('offer-copy');
     if (!box) return;
     fetch('/api/checkout', {
       method: 'POST',
@@ -491,13 +491,12 @@
       .then(function (d) {
         var o = d && d.offer;
         if (!o || o.live !== true || !o.code || !o.percent || !o.limit) return;
-        document.querySelectorAll('[data-offer]').forEach(function (el) { el.textContent = o[el.dataset.offer]; });
+        document.querySelectorAll('[data-offer]').forEach(function (el) { if (o[el.dataset.offer] != null) el.textContent = o[el.dataset.offer]; });
+        // Spots-left counters: shown only when the server reports a sane remaining count (fails closed, never guessed).
+        var hasLeft = Number.isInteger(o.remaining) && o.remaining >= 1 && o.remaining <= o.limit;
+        document.querySelectorAll('.offer-left').forEach(function (el) { el.hidden = !hasLeft; });
         box.hidden = false;
         inline.hidden = false;
-        copyBtn.addEventListener('click', function () {
-          var done = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy code'; }, 2000); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.code).then(done, function () {});
-        });
       })
       .catch(function () {});
   })();
