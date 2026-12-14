@@ -87,12 +87,13 @@
   }
 
   function limitView() {
+    // Visitors here have used their free demo plan, so the pass leads and the extension is the secondary option.
     show([el('h3', null, 'That was your free demo plan'),
-      el('p', null, 'In Chrome you get 3 free assignment breakdowns with no account, and the steps stay on screen while your student works.'),
-      installBtn(), seeLink(),
+      el('p', null, 'Unlock unlimited breakdowns with a StepSpark Pass. A pass works in the Chrome extension, where the steps float over Google Classroom or any page your student is working in.'),
+      seeLink('Get a StepSpark Pass', 'cta'), installBtn('Or try 3 free breakdowns in Chrome', 'try-link'),
       btn('Or run the sample assignment again', 'try-link', function () { err = ''; start('', true); })]);
   }
-  function seeLink() { return link('See passes', '#passes', 'try-link', function () { track('demo_cta_buy', lastSample()); }); }
+  function seeLink(label, cls) { return link(label || 'See passes', '#passes', cls || 'try-link', function () { track('demo_cta_buy', lastSample()); }); }
 
   function clarifyView() {
     var c = s.clar, picks = {}, texts = {}, nodes = [el('h3', null, 'A couple of quick questions')];
@@ -146,8 +147,9 @@
 
   function doneView() {
     var p = s.plan, nodes = [el('h3', null, 'That is the whole assignment, one step at a time'),
-      el('p', null, 'StepSpark never wrote an answer. It only told the student what to do next. In Chrome it keeps the current step on screen over whatever page they are working in, so they never have to decide what comes next.'),
-      installBtn(), seeLink()];
+      el('p', null, 'StepSpark never wrote an answer. It only told the student what to do next.'),
+      el('p', null, 'Want this floating over Google Classroom or any page your student works in? Install the Chrome extension.'),
+      installBtn(), seeLink('Or unlock unlimited breakdowns with a StepSpark Pass')];
     if (p.sample && !s.used) nodes.push(btn('Try it on your own assignment', 'try-link', function () { s.plan = null; save(); err = ''; pending = true; view(); }));
     show(nodes);
   }
