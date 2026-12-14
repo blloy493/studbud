@@ -49,8 +49,11 @@ const UPLOAD_EVENTS = [
 // monthly, semester, yearly. 'weekly' and 'group' are kept so older installs still record.
 // checkout_completed: the extension detected the paid entitlement after checkout. This is client-detected and will
 // under-count if the student closes the tab before it fires, so use the Stripe webhook records as the source of truth for purchases.
+// wall_cta_self / wall_cta_ask: the student tapped "Upgrade for myself (18+)" or "Ask someone to upgrade" on the wall (clicks, so a student
+// who goes back and forth is counted more than once; use installs with the event > 0 for people). checkout_opened_<plan> and
+// parent_link_copied still mark the steps after each choice.
 const WALL_EVENTS = [
-  'wall_shown', 'wall_dismissed',
+  'wall_shown', 'wall_dismissed', 'wall_cta_self', 'wall_cta_ask',
   'wall_reason_too_expensive', 'wall_reason_chatbot', 'wall_reason_not_yet', 'wall_reason_trying',
 ];
 const FREE_UPLOAD_EVENTS = ['free_upload_1', 'free_upload_2', 'free_upload_3'];
@@ -71,6 +74,10 @@ const SHARE_EVENTS = ['share_copied_menu', 'share_copied_done'];
 // (code_redeemed_<plan>, code_invalid, code_used in events:u:<userId>, and stats:codes for purchases), so they are not listed here.
 const PARENT_EVENTS = ['parent_link_copied', 'code_field_opened'];
 
+// Review prompt (completed-plan screen, replaces the first-plan feedback card): review_prompt_shown = rendered (once per page load),
+// review_clicked = the student tapped "Leave a review" (the review itself cannot be observed), review_dismissed = "No thanks". Counts only.
+const REVIEW_EVENTS = ['review_prompt_shown', 'review_clicked', 'review_dismissed'];
+
 // Landing-page demo (index.html). The anonId is 'demo-<uuid>', so demo users are easy to filter from extension users.
 // demo_limit_reached is NOT listed: breakdown.js counts it server-side (the student asked for a second plan after the one-plan limit).
 // demo_started also carries `src` (traffic source, stored once per demo user). Counts only, no assignment text.
@@ -90,6 +97,7 @@ const EVENTS = new Set([
   ...BILLING_EVENTS,
   ...SHARE_EVENTS,
   ...PARENT_EVENTS,
+  ...REVIEW_EVENTS,
   ...DEMO_EVENTS,
 ]);
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
