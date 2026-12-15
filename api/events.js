@@ -81,9 +81,13 @@ const REVIEW_EVENTS = ['review_prompt_shown', 'review_clicked', 'review_dismisse
 // Landing-page demo (index.html). The anonId is 'demo-<uuid>', so demo users are easy to filter from extension users.
 // demo_limit_reached is NOT listed: breakdown.js counts it server-side (the student asked for a second plan after the one-plan limit).
 // demo_started also carries `src` (traffic source, stored once per demo user). Counts only, no assignment text.
+// demo_nudge_*: the install card that floats next to the plan after the student's 3rd "Done, next step" click.
+// demo_nudge_shown = rendered (once per visitor), demo_nudge_click = tapped its install button (demo_cta_install also fires),
+// demo_nudge_dismissed = closed it with the x. Compare demo_nudge_click with demo_nudge_shown for the nudge's click-through.
 const DEMO_EVENTS = [
   'demo_started', 'demo_intake_submitted', 'demo_plan_created', 'demo_step_completed',
   'demo_plan_completed', 'demo_cta_install', 'demo_cta_buy',
+  'demo_nudge_shown', 'demo_nudge_click', 'demo_nudge_dismissed',
 ];
 
 const EVENTS = new Set([
