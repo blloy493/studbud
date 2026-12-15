@@ -123,26 +123,67 @@
     show(nodes);
   }
 
+  // Mirrors planPosition() in the extension's content.js: items (questions or numbered tasks) are counted, never the
+  // micro-steps inside them. The setup step and final review are named, not numbered. KEEP IN SYNC with content.js.
+  function position(p) {
+    var steps = p.steps, i = p.i, cur = steps[i], itemTotal = 0, itemIndex = -1, seenItem = false;
+    steps.forEach(function (x, k) {
+      if (x.kind !== 'question') return;
+      if (k === i) itemIndex = itemTotal;
+      if (k < i) seenItem = true;
+      itemTotal += 1;
+    });
+    var pos = { mode: itemTotal ? (p.numbering === 'sequential' ? 'sequential' : 'question') : 'none', role: 'flat',
+      index: i, total: steps.length, itemIndex: itemIndex, itemTotal: itemTotal };
+    if (!itemTotal) {
+      if (steps.length >= 3) { // never count the setup step (first) or the final review (last)
+        pos.total = steps.length - 2;
+        if (i === 0) pos.role = 'start'; else if (i === steps.length - 1) pos.role = 'end'; else pos.index = i - 1;
+      }
+      return pos;
+    }
+    pos.role = cur.kind === 'question' ? 'item' : (seenItem ? 'end' : 'start');
+    return pos;
+  }
+  function progressLabel(pos, j, m) {
+    if (pos.role === 'start') return 'Get setup';
+    if (pos.role === 'end') return 'Final review';
+    if (pos.role === 'flat') return 'Step ' + (pos.index + 1) + ' of ' + pos.total;
+    var seq = pos.mode === 'sequential', head = (seq ? 'Step ' : 'Question ') + (pos.itemIndex + 1) + ' of ' + pos.itemTotal;
+    return m > 1 ? head + ' · ' + (seq ? 'part ' : 'step ') + (j + 1) + ' of ' + m : head;
+  }
+
+  // p.steps is the outline: its length never changes after the plan is shown. A 'question' item holds its micro-steps in
+  // st.subs (loaded in the background, see prefetchNext); p.j is the position inside them.
   function stepView() {
     var p = s.plan, st = p.steps[p.i];
-    if (st.kind === 'question') { return expand(); }
-    var n = p.steps.length, nodes = [];
+    if (st.kind === 'question' && !(st.subs && st.subs.length)) { return expand(); }
+    var n = p.steps.length, j = p.j || 0, subs = st.subs && st.subs.length ? st.subs : null;
+    if (subs && j >= subs.length) j = p.j = 0;
+    var cur = subs ? subs[j] : st, pos = position(p), nodes = [];
     nodes.push(assignNode(p));
-    var bar = el('div', 'try-bar'); var fill = el('span'); fill.style.width = Math.round(100 * p.i / n) + '%'; bar.appendChild(fill);
-    nodes.push(el('p', 'try-meta', 'Step ' + (p.i + 1) + ' of ' + n + (p.title ? ' · ' + p.title : '')), bar);
-    if (st.group) nodes.push(el('p', 'try-group', st.group));
-    nodes.push(el('h3', null, st.title));
-    if (st.detail) nodes.push(el('p', null, st.detail));
-    if (st.kind === 'copy' && st.copy) nodes.push(el('div', 'try-copy', st.copy));
-    var next = btn(p.i === n - 1 ? 'Finish' : 'Done, next step', 'try-next', function () {
+    if (p.title) nodes.push(el('p', 'try-meta', 'Current assignment: ' + p.title));
+    var bar = el('div', 'try-bar'); var fill = el('span');
+    fill.style.width = Math.round(100 * (p.i + (subs ? j / subs.length : 0)) / n) + '%'; bar.appendChild(fill);
+    nodes.push(el('p', 'try-meta', progressLabel(pos, j, subs ? subs.length : 1)), bar);
+    if (subs) nodes.push(el('p', 'try-group', st.title));
+    nodes.push(el('h3', null, cur.title));
+    if (cur.detail) nodes.push(el('p', null, cur.detail));
+    if (cur.kind === 'copy' && cur.copy) nodes.push(el('div', 'try-copy', cur.copy));
+    var lastOfItem = !subs || j === subs.length - 1;
+    var next = btn(p.i === n - 1 && lastOfItem ? 'Finish' : 'Done, next step', 'try-next', function () {
       track('demo_step_completed', p.sample);
-      p.i += 1;
-      if (p.i >= p.steps.length) { p.done = true; track('demo_plan_completed', p.sample); }
+      if (!lastOfItem) { p.j = j + 1; }
+      else {
+        p.i += 1; p.j = 0;
+        if (p.i >= n) { p.done = true; track('demo_plan_completed', p.sample); }
+      }
       save(); pending = true; view();
     });
     var row = el('div', 'try-row'); row.appendChild(next); row.appendChild(installBtn('Add to Chrome', 'cta'));
     nodes.push(errNode(), row);
     show(nodes);
+    prefetchNext(p);
   }
 
   function doneView() {
@@ -168,7 +209,7 @@
         s.clar = { brief: brief, sample: sample, round: round + 1, answers: answers, questions: j.questions, options: j.options || [] }; save(); return view();
       }
       if (r.ok && j.status === 'ready' && Array.isArray(j.steps) && j.steps.length) {
-        s.plan = { sample: sample, brief: sample ? '' : brief, title: String(j.title || ''), i: 0, done: false,
+        s.plan = { sample: sample, brief: sample ? '' : brief, title: String(j.title || ''), numbering: j.numbering === 'sequential' ? 'sequential' : 'question', i: 0, j: 0, done: false,
           steps: j.steps.map(function (x) { return { kind: x.kind || 'do', title: String(x.title || ''), detail: String(x.detail || ''), copy: x.kind === 'copy' ? String(x.text || '') : '', ask: x.ask || '' }; }) };
         if (!sample) s.used = true;
         assignOpen = true; save(); track('demo_plan_created', sample); return view();
@@ -178,21 +219,50 @@
     }).catch(function () { busy = ''; err = 'Could not reach StepSpark. Check your connection and try again.'; s.clar = prevClar; view(); });
   }
 
+  // Loads one question's micro-steps into st.subs. Shared by expand() (the student is waiting) and prefetchNext()
+  // (background), so a request already in flight is reused and never sent twice. Resolves { ok, error, stale }.
+  var inflight = [];
+  function loadSubs(p, idx) {
+    var st = p.steps[idx];
+    for (var k = 0; k < inflight.length; k++) if (inflight[k].p === p && inflight[k].idx === idx) return inflight[k].promise;
+    var body = { demo: true, userId: s.id, mode: 'expand', label: st.title, ask: st.ask || '' };
+    if (p.sample) body.sample = true; else body.brief = p.brief;
+    var f = { p: p, idx: idx };
+    function done(res) { var at = inflight.indexOf(f); if (at >= 0) inflight.splice(at, 1); return res; }
+    f.promise = post('/api/breakdown', body).then(function (r) {
+      if (p !== s.plan || p.steps[idx] !== st) return done({ stale: true });
+      if (r.ok && r.j.status === 'ready' && Array.isArray(r.j.steps) && r.j.steps.length) {
+        st.subs = r.j.steps.map(function (x) { return { kind: 'do', title: String(x.title || ''), detail: String(x.detail || '') }; });
+        save(); return done({ ok: true });
+      }
+      return done({ ok: false, error: (r.j && r.j.error) || 'Could not load this part.' });
+    }).catch(function () { return done({ ok: false, error: 'Could not reach StepSpark.' }); });
+    inflight.push(f);
+    return f.promise;
+  }
+
+  // Start loading the nearest unexpanded question after the current step, one ahead only, so it is ready on arrival.
+  // Failures are silent here: expand() retries when the student reaches the question.
+  function prefetchNext(p) {
+    for (var k = p.i + 1; k < p.steps.length; k++) {
+      var x = p.steps[k];
+      if (x.kind !== 'question') continue;
+      if (!(x.subs && x.subs.length)) loadSubs(p, k);
+      return;
+    }
+  }
+
+  // The student has reached a question whose steps are not loaded yet (prefetch still running, failed, or never started).
   function expand() {
     var p = s.plan, idx = p.i, st = p.steps[idx];
     if (busy) return;
     busy = 'Getting the next steps ready…'; show([el('h3', null, busy), el('div', 'try-spin')]);
-    var body = { demo: true, userId: s.id, mode: 'expand', label: st.title, ask: st.ask || '' };
-    if (p.sample) body.sample = true; else body.brief = p.brief;
-    post('/api/breakdown', body).then(function (r) {
+    loadSubs(p, idx).then(function (res) {
       busy = ''; pending = true;
-      if (p !== s.plan || p.steps[idx] !== st) return view();
-      if (r.ok && r.j.status === 'ready' && Array.isArray(r.j.steps) && r.j.steps.length) {
-        var subs = r.j.steps.map(function (x) { return { kind: 'do', title: String(x.title || ''), detail: String(x.detail || ''), copy: '', ask: st.ask, group: st.title }; });
-        p.steps.splice.apply(p.steps, [idx, 1].concat(subs)); save(); err = '';
-      } else { err = (r.j && r.j.error) || 'Could not load this part.'; show([el('h3', null, st.title), errNode(), btn('Try again', 'try-primary', function () { err = ''; view(); })]); return; }
-      view();
-    }).catch(function () { busy = ''; err = 'Could not reach StepSpark.'; show([el('h3', null, st.title), errNode(), btn('Try again', 'try-primary', function () { err = ''; view(); })]); });
+      if (res.stale) return view();
+      if (!res.ok) { err = res.error; show([el('h3', null, st.title), errNode(), btn('Try again', 'try-primary', function () { err = ''; view(); })]); return; }
+      err = ''; view();
+    });
   }
 
   view();
