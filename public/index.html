@@ -132,6 +132,7 @@
   .try-coach-body { flex: 1; min-width: 0; }
   .try-bubble { position: relative; margin: 6px 0 0; padding: 10px 14px; background: #fff; border: 2px solid var(--maroon); border-radius: 12px; font-size: 15px; line-height: 1.4; color: var(--ink); }
   .try-bubble strong { color: var(--maroon); }
+  #passes-title { scroll-margin-top: 16px; }
   .try-bubble::before, .try-bubble::after { content: ""; position: absolute; top: 18px; border: 8px solid transparent; }
   .try-bubble::before { right: 100%; margin-right: -1px; border-right-color: var(--maroon); }
   .try-bubble::after { right: 100%; margin-right: -4px; border-right-color: #fff; }
@@ -203,21 +204,6 @@
     <p>StepSpark takes over that one job. It reads the assignment, breaks it into small steps and shows them one at a time, beginning with an easy first step.</p>
   </section>
 
-  <section id="try">
-    <h2>Try it on a real assignment</h2>
-    <p>Paste an assignment, or use a sample. StepSpark builds the steps and shows them one at a time. It never writes the answers.</p>
-    <div class="try-stage">
-      <div class="try" id="demo-app" aria-live="polite"></div>
-      <aside class="try-coach" id="demo-coach" hidden>
-        <img class="try-coach-avatar" src="media/active_evol_3.png" alt="" width="96" height="96">
-        <div class="try-coach-body">
-          <p class="try-bubble"><strong>Stuck on a step?</strong> The extension&rsquo;s avatar gives hints, never answers. Focus timer included.</p>
-        </div>
-      </aside>
-    </div>
-    <p class="note">This is a preview of the plan. The Chrome extension keeps the steps on screen while your student works. The text you paste is sent to OpenAI to build the plan. <a href="privacy.html">Privacy policy</a></p>
-  </section>
-
   <section id="demo">
     <h2>Watch StepSpark work through an assignment</h2>
     <div class="video">
@@ -228,6 +214,21 @@
       <span class="soon">Demo video coming soon</span>
     </div>
     <p class="note">Upload an assignment, follow the steps, get it done.</p>
+  </section>
+
+  <section id="try">
+    <h2>Try it on a real assignment</h2>
+    <p>Paste an assignment, or use a sample. StepSpark builds the steps and shows them one at a time. It never writes the answers.</p>
+    <div class="try-stage">
+      <div class="try" id="demo-app" aria-live="polite"></div>
+      <aside class="try-coach" id="demo-coach" hidden>
+        <img class="try-coach-avatar" src="media/active_evol_3.png" alt="" width="96" height="96">
+        <div class="try-coach-body">
+          <p class="try-bubble"><strong>Stuck on a step?</strong> The extension&rsquo;s avatar (me) gives hints, never answers. Unlock unlimited assignment breakdowns and homework help with a StepSpark Pro pass. <a href="#passes-title">View Pro Passes</a></p>
+        </div>
+      </aside>
+    </div>
+    <p class="note">This is a preview of the plan. The Chrome extension keeps the steps on screen while your student works. The text you paste is sent to OpenAI to build the plan. <a href="privacy.html">Privacy policy</a></p>
   </section>
 
   <section id="how">
@@ -281,7 +282,7 @@
 
   <section id="passes">
     <!-- Prices and pass lengths must match Stripe (USD amounts) and PASS_DAYS in api/_lib/entitlement.js. Other sections avoid quoting prices so only this block needs editing. -->
-    <h2>StepSpark Pro passes</h2>
+    <h2 id="passes-title">StepSpark Pro passes</h2>
     <p>After your 3 free breakdowns, a pass gives you unlimited assignment breakdowns, step help and avatar chat for the length of the pass. Passes are one-time payments. They do not renew automatically.</p>
     <p><strong>Buying for your student?</strong> Choose a pass below and pay on Stripe's secure page. You'll get a code on the next page and by email, to give your student. They enter it in StepSpark, and the pass starts then, not at purchase. Students can also buy a pass themselves from inside the extension.</p>
     <p class="offer-inline" id="offer-inline" hidden><strong>Founding student offer:</strong> <span data-offer="percent"></span>% off any pass, applied automatically at checkout. First <span data-offer="limit"></span> students only.</p>

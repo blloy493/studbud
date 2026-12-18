@@ -287,5 +287,7 @@
 
   var coachBody = coach && coach.querySelector('.try-coach-body');
   if (coachBody) coachBody.appendChild(installBtn('Add to Chrome', 'cta')); // under the bubble; still tracked as demo_cta_install
+  var passLink = coach && coach.querySelector('a[href="#passes-title"]'); // the bubble's pass link counts as a buy click, like seeLink()
+  if (passLink) passLink.addEventListener('click', function () { track('demo_cta_buy', lastSample()); });
   view();
 })();
