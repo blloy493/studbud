@@ -118,7 +118,17 @@
   .try-or { margin: 14px 0 0; color: var(--muted); font-size: 15px; }
   .try-meta { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
   .try-group { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
-  .try-bar { height: 6px; background: var(--stone); border-radius: 3px; margin-bottom: 16px; overflow: hidden; }
+  .try-bar { flex: 1; min-width: 0; height: 6px; background: var(--stone); border-radius: 3px; overflow: hidden; }
+  .try-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .try-pct { flex: 0 0 auto; min-width: 3em; text-align: right; font-size: 14px; font-weight: 700; color: var(--maroon); }
+  .try-stepline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+  .try-progress-mini { flex: 0 1 150px; margin: 0; gap: 8px; }
+  .try-progress-mini .try-bar { height: 4px; }
+  .try-progress-mini .try-pct { min-width: 2.8em; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .try-promo { flex: 1 1 180px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); text-align: center; }
+  .try-promo strong { color: var(--maroon); }
+  .try-row-step .try-install { margin-left: auto; }
+  @media (max-width: 660px) { .try-row-step .try-promo { order: 3; flex-basis: 100%; text-align: left; } }
   .try-bar span { display: block; height: 100%; background: var(--maroon); transition: width .2s; }
   .try-err { color: #9b1c1c; margin: 8px 0; font-size: 15px; }
   .try-q { margin-bottom: 14px; }

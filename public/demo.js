@@ -153,6 +153,25 @@
     return m > 1 ? head + ' · ' + (seq ? 'part ' : 'step ') + (j + 1) + ' of ' + m : head;
   }
 
+  // Mirrors progressFraction(), groupProgressFraction() and progressBarHtml() in content.js: the big bar counts outline items
+  // (never micro-steps), the small bar counts micro-steps inside the current question. KEEP IN SYNC with content.js.
+  function progressFraction(p, within) { return p.steps.length ? Math.min(1, (p.i + within) / p.steps.length) : 0; }
+  function progressRow(label, fraction, mini) {
+    var pct = Math.round(fraction * 100), row = el('div', mini ? 'try-progress try-progress-mini' : 'try-progress');
+    var track = el('div', 'try-bar'), fill = el('span');
+    track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', label);
+    track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100'); track.setAttribute('aria-valuenow', String(pct));
+    fill.style.width = pct + '%'; track.appendChild(fill);
+    row.appendChild(track); row.appendChild(el('span', 'try-pct', pct + '%'));
+    return row;
+  }
+  // "Question 4 of 10 · step 1 of 4" plus a small bar for that question's own completion (group: 0..1, or null when there is none).
+  function stepLine(label, group) {
+    var line = el('div', 'try-stepline'); line.appendChild(el('span', null, label));
+    if (group != null) line.appendChild(progressRow('Question progress', group, true));
+    return line;
+  }
+
   // p.steps is the outline: its length never changes after the plan is shown. A 'question' item holds its micro-steps in
   // st.subs (loaded in the background, see prefetchNext); p.j is the position inside them.
   function stepView() {
@@ -163,9 +182,8 @@
     var cur = subs ? subs[j] : st, pos = position(p), nodes = [];
     nodes.push(assignNode(p));
     if (p.title) nodes.push(el('p', 'try-meta', 'Current assignment: ' + p.title));
-    var bar = el('div', 'try-bar'); var fill = el('span');
-    fill.style.width = Math.round(100 * (p.i + (subs ? j / subs.length : 0)) / n) + '%'; bar.appendChild(fill);
-    nodes.push(el('p', 'try-meta', progressLabel(pos, j, subs ? subs.length : 1)), bar);
+    var m = subs ? subs.length : 1, within = m > 1 ? j / m : 0;
+    nodes.push(stepLine(progressLabel(pos, j, m), m > 1 ? within : null), progressRow('Assignment progress', progressFraction(p, within), false));
     if (subs) nodes.push(el('p', 'try-group', st.title));
     nodes.push(el('h3', null, cur.title));
     if (cur.detail) nodes.push(el('p', null, cur.detail));
@@ -180,7 +198,10 @@
       }
       save(); pending = true; view();
     });
-    var row = el('div', 'try-row'); row.appendChild(next); row.appendChild(installBtn('Add to Chrome', 'cta'));
+    var promo = el('p', 'try-promo');
+    promo.appendChild(el('strong', null, 'Stuck on a step? '));
+    promo.appendChild(document.createTextNode('The extension\u2019s avatar gives hints, never answers. Focus timer included.'));
+    var row = el('div', 'try-row try-row-step'); row.appendChild(next); row.appendChild(promo); row.appendChild(installBtn('Add to Chrome', 'cta try-install'));
     nodes.push(errNode(), row);
     show(nodes);
     prefetchNext(p);
