@@ -3,6 +3,7 @@
   'use strict';
   var root = document.getElementById('demo-app');
   if (!root) return;
+  var coach = document.getElementById('demo-coach'); // the avatar and its speech bubble, outside the demo box; shown while a plan is in progress
   var KEY = 'stepspark_demo_v1';
   var INSTALL = (document.getElementById('store-link') || {}).href || '#install';
   var MIN = 40, MAX = 6000;
@@ -47,6 +48,7 @@
     nodes.forEach(function (n) { if (n) root.appendChild(n); });
     var h = root.querySelector('h3'); if (h) { h.tabIndex = -1; if (pending) h.focus(); }
     pending = false;
+    if (coach) coach.hidden = !(s.plan && !s.plan.done);
   }
   function errNode() { return err ? Object.assign(el('p', 'try-err', err), { role: 'alert' }) : null; }
   function installBtn(label, cls) { return link(label || 'Add StepSpark to Chrome', INSTALL, cls || 'cta', function () { track('demo_cta_install', lastSample()); }, true); }
@@ -198,10 +200,7 @@
       }
       save(); pending = true; view();
     });
-    var promo = el('p', 'try-promo');
-    promo.appendChild(el('strong', null, 'Stuck on a step? '));
-    promo.appendChild(document.createTextNode('The extension\u2019s avatar gives hints, never answers. Focus timer included.'));
-    var row = el('div', 'try-row try-row-step'); row.appendChild(next); row.appendChild(promo); row.appendChild(installBtn('Add to Chrome', 'cta try-install'));
+    var row = el('div', 'try-row'); row.appendChild(next);
     nodes.push(errNode(), row);
     show(nodes);
     prefetchNext(p);
@@ -286,5 +285,7 @@
     });
   }
 
+  var coachBody = coach && coach.querySelector('.try-coach-body');
+  if (coachBody) coachBody.appendChild(installBtn('Add to Chrome', 'cta')); // under the bubble; still tracked as demo_cta_install
   view();
 })();
